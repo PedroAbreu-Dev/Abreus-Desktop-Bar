@@ -41,10 +41,20 @@
 <body>
 <header class="top"><div class="sbar">
   <a class="brand" href="./" aria-label="Islet"><img src="favicon-32.png" alt="" width="22" height="22">Islet</a>
-  <nav aria-label="Site"><a href="features">Features</a><a href="changelog" aria-current="page">Changelog</a><a href="blog/">Blog</a><a href="about">About</a><a class="get" href="/Islet-Setup-2.6.12.exe">Get Islet</a></nav>
+  <nav aria-label="Site"><a href="features">Features</a><a href="changelog" aria-current="page">Changelog</a><a href="blog/">Blog</a><a href="about">About</a><a class="get" href="/Islet-Setup-2.6.20.exe">Get Islet</a></nav>
 </div></header>
 <main class="wrap">
   <div class="pagehead"><p class="eyebrow">Changelog</p><h1>What's new in Islet.</h1><p>Every release, in plain words. The full history is on <a href="https://github.com/goprocker/Islet/commits/main">GitHub</a>.</p></div>
+  <section class="rel" id="v2-6-20"><aside><h2>2.6.20</h2><time>Dec 13, 2026</time><span class="badge">Latest</span></aside>
+    <ul>
+      <li><span class="kind k-new">New</span><span>Phone drop shows upload progress and lets you cancel a transfer.</span></li>
+      <li><span class="kind k-new">New</span><span>Low-battery alerts appear at 20%, 10% and 5%.</span></li>
+      <li><span class="kind k-fixed">Fixed</span><span>Cancelled or failed Phone drop uploads close the file before deleting partial data on Windows.</span></li>
+      <li><span class="kind k-fixed">Fixed</span><span>Saving unrelated settings no longer changes Windows notification banners; failed banner synchronization can retry.</span></li>
+      <li><span class="kind k-new">New</span><span>Limited desktop lifecycle diagnostics go to PostHog in the EU. The <a href="privacy">privacy notice</a> explains the version and environment fields; user content is not included.</span></li>
+      <li><span class="kind k-fixed">Fixed</span><span>Website analytics use the site&#39;s ingestion proxy, including download-button and GitHub-link clicks.</span></li>
+      <li><span class="kind k-security">Security</span><span>Updated to Electron 45.6.1 and patched build-time glob 14.0.6. Building from source requires Node 22.12 or newer.</span></li>
+    </ul></section>
   <section class="rel" id="v2-6-16"><aside><h2>2.6.16</h2><time>Dec 8, 2026</time><span class="badge">Fixes</span></aside>
     <ul><li><span class="kind k-new">New</span><span>Search now opens with <strong>Ctrl+Alt+Space</strong>, so Alt+Space works as usual in Windows again.</span></li><li><span class="kind k-new">New</span><span>Separate switches in Settings for GitHub notifications and live activities, and a Pin button on each clipboard item.</span></li><li><span class="kind k-new">New</span><span>Claude Code&#39;s PowerShell activity shows in the notch, and ending a process from the Dev panel&#39;s Ports list asks you to confirm.</span></li><li><span class="kind k-security">Security</span><span>Copies marked private by password managers stay out of clipboard history, and Spotify sign-in tokens are stored encrypted.</span></li><li><span class="kind k-fixed">Fixed</span><span>Search finds close matches later in a name, and sorting or removing duplicate lines keeps your line endings.</span></li><li><span class="kind k-fixed">Fixed</span><span>The shelf keeps items on disconnected drives and says when older ones are removed, and ZIP includes hidden files.</span></li><li><span class="kind k-fixed">Fixed</span><span>The meeting Join link stays for 10 minutes after the start, calendar errors show in Settings, and weather says when a forecast is out of date.</span></li><li><span class="kind k-fixed">Fixed</span><span>Phone drop picks your real network adapter, survives a page reload and leaves shelf folders out.</span></li><li><span class="kind k-fixed">Fixed</span><span>Notes and Settings save before closing, Do Not Disturb hides more pop-ups, Spotify asks you to reconnect when needed, and the test badge counts Node results correctly.</span></li></ul></section>
   <section class="rel" id="v2-6-15"><aside><h2>2.6.15</h2><time>Dec 3, 2026</time><span class="badge">Fixes</span></aside>
