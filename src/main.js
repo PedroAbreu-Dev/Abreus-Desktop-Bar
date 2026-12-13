@@ -66,6 +66,7 @@ const ghActivity = require("./gh-activity");
 const mixer = require("./mixer");
 const recording = require("./recording");
 const studio = require("./theme-studio");
+const phLogs = require("./posthog-logs");
 const configPath = () => path.join(app.getPath("userData"), "config.json");
 const DEFAULTS = { spotifyClientId: "", calendarIcsUrl: "", displayId: null, notifications: true, githubNotify: true, githubLive: true, hideInFullscreen: true, lyrics: true, permissionWaitSeconds: 8, dnd: false, dndFrom: "", dndTo: "", dndSkipUntil: 0, clipboardHistory: true, volumeHud: true, focusDnd: true, universalSearch: true, weatherCity: "", weatherUnit: "C", downloadsFolder: "", size: "normal", accent: "album", idleHide: false, hideWindowsBanners: true, powerAnim: true, powerAnimStyle: "cinematic", themeBase: "midnight", pillShape: "notch", motion: "bouncy", pet: true, userName: "", customPet: "", screenshotShelf: true, agentUpdates: true };
 let config = { ...DEFAULTS };
@@ -1240,7 +1241,7 @@ function startUpdates() {
   if (!app.isPackaged) return; // a source copy updates with git
   updater = require("electron-updater").autoUpdater;
   updater.logger = console;
-  updater.on("update-downloaded", info => { updateReady = info.version; buildMenu(); send("updateReady", info.version); });
+  updater.on("update-downloaded", info => { updateReady = info.version; phLogs.log("info", "update_downloaded", { update_version: String(info.version) }); buildMenu(); send("updateReady", info.version); });
   updater.on("error", e => console.warn("update", e.message));
   const check = () => updater.checkForUpdates().catch(e => console.warn("update", e.message));
   check();
@@ -1316,6 +1317,8 @@ function makeTray() {
 }
 
 app.whenReady().then(() => {
+  phLogs.start({ version: app.getVersion(), packaged: app.isPackaged });
+  phLogs.log("info", "islet_started", { app_version: app.getVersion(), platform: process.platform, electron_version: process.versions.electron });
   loadConfig();
   spotify.init(app.getPath("userData"), () => { refreshSpotifyExtras(); buildMenu(); send("spotifyReconnect", "Spotify needs reconnecting. Choose Connect Spotify account from the tray."); });
   ipcMain.on("hover", (_, over) => { if (!shaped) win.setIgnoreMouseEvents(!over, { forward: true }); });
@@ -1394,7 +1397,7 @@ app.whenReady().then(() => {
   setInterval(() => refreshFiles().catch(e => console.warn("files", e.message)), 600000);
 });
 app.on("window-all-closed", e => e.preventDefault());
-app.on("before-quit", () => { app.isQuitting = true; });
+app.on("before-quit", () => { app.isQuitting = true; phLogs.log("info", "islet_quitting"); phLogs.flush(); });
 app.on("will-quit", () => {
   phoneDrop.stop();
   btConnect.stop();
