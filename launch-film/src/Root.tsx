@@ -10,7 +10,7 @@ export const RemotionRoot: React.FC = () => {
       <Composition
         id="IsletAppleEdit"
         component={AppleEdit}
-        durationInFrames={2040}
+        durationInFrames={2520}
         fps={60}
         width={1920}
         height={1080}
@@ -19,7 +19,7 @@ export const RemotionRoot: React.FC = () => {
       <Composition
         id="IsletAppleEditVertical"
         component={AppleEdit}
-        durationInFrames={2040}
+        durationInFrames={2520}
         fps={60}
         width={1080}
         height={1920}

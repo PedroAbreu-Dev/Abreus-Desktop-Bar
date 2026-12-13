@@ -104,5 +104,11 @@ jobs:
           v="${{ steps.ver.outputs.version }}"
           exe="dist/Islet-Setup-$v.exe"
           upd="dist/Islet-Update-$v.exe"
+          notes="docs/releases/v$v.md"
+          if [ -f "$notes" ]; then
+            note_args=(--notes-file "$notes")
+          else
+            note_args=(--generate-notes)
+          fi
           gh release create "v$v" "$exe" "$exe.blockmap" "$upd" "$upd.blockmap" dist/latest.yml \
-            --title "Islet $v" --generate-notes
+            --title "Islet $v" "${note_args[@]}"

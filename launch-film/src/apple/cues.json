@@ -1,6 +1,6 @@
 {
   "bpm": 120,
-  "length": 34,
+  "length": 42,
   "pill": 2,
   "stopA": 3.5,
   "drop": 4,
@@ -9,14 +9,15 @@
   "needsYou": 10,
   "allow": 11,
   "toast": 12,
-  "burst": 14,
-  "altF4": 18,
-  "keyPress": 18.5,
-  "stopB": 20,
-  "plug": 21.75,
-  "hole": 22,
-  "implode": 25.5,
-  "open": 26,
-  "windows": 28,
-  "end": 30
+  "pet": 14,
+  "burst": 18,
+  "altF4": 26,
+  "keyPress": 26.5,
+  "stopB": 28,
+  "plug": 29.75,
+  "hole": 30,
+  "implode": 33.5,
+  "open": 34,
+  "windows": 36,
+  "end": 38
 }
