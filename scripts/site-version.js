@@ -13,7 +13,7 @@ const root = path.join(__dirname, '..')
 const landing = path.join(root, 'landing')
 const pkg = require(path.join(root, 'package.json')).version
 const files = fs.readdirSync(landing)
-  .filter(f => f.endsWith('.html') && f !== 'changelog.html')
+  .filter(f => f.endsWith('.html'))
   .concat('vercel.json')
   .map(f => path.join(landing, f))
 
