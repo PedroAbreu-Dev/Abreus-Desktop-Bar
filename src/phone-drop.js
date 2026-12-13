@@ -126,7 +126,11 @@ function start({ dir, shelf, onFile, lifetime = LIFETIME }) {
       const out = fs.createWriteStream(tmp, { flags: "wx" });
       const fail = code => {
         if (done) return;
-        done = true; req.unpipe(out); out.destroy(); fs.rm(tmp, { force: true }, () => { });
+        done = true; req.unpipe(out);
+        // Windows can reject deletion while the stream still holds the file open.
+        const removePartial = () => fs.rm(tmp, { force: true }, () => { });
+        if (out.closed) removePartial(); else out.once("close", removePartial);
+        out.destroy();
         if (!res.headersSent && !res.destroyed) { res.writeHead(code); res.end(); }
       };
       req.on("data", c => { size += c.length; if (size > MAX_FILE) { fail(413); req.destroy(); } });
