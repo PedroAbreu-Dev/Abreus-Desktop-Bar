@@ -1,6 +1,6 @@
 import { Audio } from "@remotion/media";
 import { loadFont } from "@remotion/google-fonts/Inter";
-import { AbsoluteFill, Easing, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Easing, Img, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import cues from "./cues.json";
 
 const { fontFamily } = loadFont("normal", { weights: ["400", "500", "600", "700"], subsets: ["latin"] });
@@ -44,6 +44,7 @@ const SHAPE: Key[] = [
   { t: cues.pill, d: 0.45, e: pop, v: { w: 450, h: 96, r: 48, top: 48 } },
   { t: cues.drop, d: 0.5, e: pop, v: { w: 1920, h: 450, r: 78, top: 0 } },
   { t: cues.toast, d: 0.45, e: pop, v: { w: 1200, h: 300, r: 66, top: 0 } },
+  { t: cues.pet, d: 0.45, e: pop, v: { w: 760, h: 120, r: 60, top: 0 } },
   { t: cues.altF4 - 0.05, d: 0.35, e: pop, v: { w: 450, h: 90, r: 42, top: 0 } },
 ];
 
@@ -58,6 +59,8 @@ const CAMERA: Key[] = [
   { t: cues.agents - 0.1, d: 0.42, e: whip, v: { z: 1.78, x: 540, y: 0 } },
   { t: cues.needsYou + 0.05, d: 0.6, v: { z: 1.9, x: 505, y: 0 } },
   { t: cues.toast - 0.05, d: 0.5, v: { z: 1.4, x: 960, y: 0 } },
+  { t: cues.pet - 0.05, d: 0.5, v: { z: 1.6, x: 960, y: 260 } },
+  { t: cues.pet + 0.5, d: 3.4, e: (u) => u, v: { z: 1.7, x: 960, y: 255 } },
   { t: cues.altF4 - 0.05, d: 0.4, v: { z: 2.2, x: 960, y: 200 } },
   { t: cues.hole - 0.15, d: 0.3, e: leave, v: { z: 5, x: 960, y: 500 } },
   { t: cues.implode, d: 0.5, v: { z: 2.2, x: 960, y: 200 } },
@@ -74,6 +77,8 @@ const CAMERA_VERTICAL: Key[] = [
   { t: cues.agents - 0.1, d: 0.42, e: whip, v: { z: 2.1, x: 240, y: 0 } },
   { t: cues.needsYou + 0.05, d: 0.6, v: { z: 2.2, x: 234, y: 0 } },
   { t: cues.toast - 0.05, d: 0.5, v: { z: 0.85, x: 960, y: 0 } },
+  { t: cues.pet - 0.05, d: 0.5, v: { z: 1.3, x: 960, y: 520 } },
+  { t: cues.pet + 0.5, d: 3.4, e: (u) => u, v: { z: 1.38, x: 960, y: 515 } },
   { t: cues.altF4 - 0.05, d: 0.4, v: { z: 2.2, x: 960, y: 420 } },
   { t: cues.hole - 0.15, d: 0.3, e: leave, v: { z: 5, x: 960, y: 760 } },
   { t: cues.implode, d: 0.5, v: { z: 2.2, x: 960, y: 420 } },
@@ -103,6 +108,14 @@ const ICONS = {
   album: "M4 4h16v16H4zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z",
   calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
   timer: "M12 8v5l3 2M12 22a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17ZM9 2h6",
+  phone: "M7 2.5h10v19H7zM11 18.5h2",
+  link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
+  globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c2.5 2.6 3.6 5.6 3.6 9s-1.1 6.4-3.6 9c-2.5-2.6-3.6-5.6-3.6-9S9.5 5.6 12 3Z",
+  note: "M5 3h10l4 4v14H5zM15 3v4h4M8.5 12h7M8.5 16h5",
+  units: "M7 4v16M3.5 8 7 4l3.5 4M17 20V4M13.5 16l3.5 4 3.5-4",
+  cpu: "M7 7h10v10H7zM10 10h4v4h-4zM9.5 3v4M14.5 3v4M9.5 17v4M14.5 17v4M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4",
+  queue: "M4 6h12M4 11h12M4 16h7M15 15v6l5-3z",
+  battery: "M3 8h15v8H3zM21 11v2M6 11v2M9.5 11v2",
 };
 
 const Art: React.FC<{ size: number; radius: number }> = ({ size, radius }) => (
@@ -204,7 +217,7 @@ const OpenNotch: React.FC<{ s: number }> = ({ s }) => {
 };
 
 const Toast: React.FC<{ s: number; w: number }> = ({ s, w }) => {
-  const o = ramp(s, cues.toast + 0.15, cues.toast + 0.4) * (1 - ramp(s, cues.burst - 0.08, cues.burst));
+  const o = ramp(s, cues.toast + 0.15, cues.toast + 0.4) * (1 - ramp(s, cues.pet - 0.08, cues.pet));
   return (
     <div style={{ position: "absolute", left: 0, top: 0, width: w, height: 300, opacity: o }}>
       <div style={{ position: "absolute", left: 44, top: 44, width: 104, height: 104, borderRadius: 26, background: "#3b82f6", color: "#fff", fontSize: 56, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>M</div>
@@ -213,6 +226,31 @@ const Toast: React.FC<{ s: number; w: number }> = ({ s, w }) => {
       <div style={{ position: "absolute", left: 182, top: 132, width: 960, fontSize: 36, lineHeight: 1.32, color: "#e5e5ea" }}>
         Lunch at 1? The new place near the office has a table free, and I can book it if you're in.
       </div>
+    </div>
+  );
+};
+
+// the pet in the closed pill: Doudou, the built-in pet, plays the app's own sheet rows
+const PET_BEATS: { row: number; frames: number; fps: number; say: string }[] = [
+  { row: 3, frames: 4, fps: 8, say: "Hey there!" }, // waving: hello
+  { row: 4, frames: 5, fps: 8, say: "Great track." }, // jumping: dance
+  { row: 7, frames: 6, fps: 8, say: "Shipping code?" }, // running: code
+  { row: 0, frames: 6, fps: 2, say: "Zzz… past 1 AM." }, // idle, slow: sleep
+];
+
+const PetPill: React.FC<{ s: number }> = ({ s }) => {
+  const o = ramp(s, cues.pet + 0.2, cues.pet + 0.45) * (1 - ramp(s, cues.burst - 0.08, cues.burst));
+  const i = Math.max(0, Math.min(3, Math.floor(s - cues.pet)));
+  const b = PET_BEATS[i];
+  const frame = Math.floor((s - cues.pet) * b.fps) % b.frames;
+  const sayIn = ramp(s, cues.pet + i + 0.05, cues.pet + i + 0.3, pop);
+  return (
+    <div style={{ position: "absolute", inset: 0, opacity: o, display: "flex", alignItems: "center", padding: "0 44px 0 30px", gap: 22 }}>
+      <div style={{ width: 96, height: 104, flex: "none", position: "relative", overflow: "hidden" }}>
+        <Img src={staticFile("doudou.webp")} style={{ position: "absolute", width: 768, height: 936, left: -frame * 96, top: -b.row * 104, maxWidth: "none" }} />
+      </div>
+      <div style={{ flex: 1, fontSize: 38, fontWeight: 500, color: WHITE, opacity: sayIn, translate: `${(1 - sayIn) * 18}px 0`, whiteSpace: "nowrap" }}>{b.say}</div>
+      <div style={{ fontSize: 36, fontWeight: 600, color: GREY }}>{s - cues.pet < 3 ? "12:59" : "1:00"}</div>
     </div>
   );
 };
@@ -266,7 +304,8 @@ const Island: React.FC<{ s: number; dt: number }> = ({ s, dt }) => {
           <div style={{ position: "absolute", left: "50%", top: "50%", width: dotSize, height: dotSize, marginLeft: -dotSize / 2, marginTop: -dotSize / 2, borderRadius: "50%", background: VIOLET, boxShadow: `0 0 28px ${VIOLET}` }} />
         )}
         {isOpen && <OpenNotch s={s} />}
-        {isToast && s < cues.altF4 && <Toast s={s} w={shape.w} />}
+        {isToast && s < cues.pet && <Toast s={s} w={shape.w} />}
+        {s >= cues.pet && s < cues.burst && <PetPill s={s} />}
         {pillContent && (
           <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", gap: 22, opacity: 1 - toEnd * 0 }}>
             <Art size={60} radius={14} />
@@ -276,6 +315,7 @@ const Island: React.FC<{ s: number; dt: number }> = ({ s, dt }) => {
                 <div key={i} style={{ width: 10, borderRadius: 5, background: GOLD, height: s > cues.stopB && s < cues.hole ? 10 : 10 + 30 * a * Math.abs(Math.sin(s * 8 + i)) }} />
               ))}
             </div>
+            <div style={{ fontSize: 30, fontWeight: 600, color: WHITE }}>1:02</div>
           </div>
         )}
       </div>
@@ -310,6 +350,14 @@ const BURST: { word: string; icon?: string; bg: string; fg: string }[] = [
   { word: "Calendar.", icon: ICONS.calendar, bg: WHITE, fg: "#000" },
   { word: "Clipboard.", icon: ICONS.clip, bg: "#000", fg: WHITE },
   { word: "File shelf.", icon: ICONS.folder, bg: VIOLET, fg: "#000" },
+  { word: "Phone drop.", icon: ICONS.phone, bg: "#000", fg: WHITE },
+  { word: "Links.", icon: ICONS.link, bg: GOLD, fg: "#000" },
+  { word: "World clock.", icon: ICONS.globe, bg: "#000", fg: WHITE },
+  { word: "Notes.", icon: ICONS.note, bg: WHITE, fg: "#000" },
+  { word: "Units.", icon: ICONS.units, bg: "#000", fg: WHITE },
+  { word: "System stats.", icon: ICONS.cpu, bg: VIOLET, fg: "#000" },
+  { word: "Spotify queue.", icon: ICONS.queue, bg: "#000", fg: WHITE },
+  { word: "Battery time left.", icon: ICONS.battery, bg: GOLD, fg: "#000" },
   { word: "Do Not Disturb.", icon: ICONS.moon, bg: "#000", fg: WHITE },
   { word: "Timer.", icon: ICONS.timer, bg: WHITE, fg: "#000" },
 ];
@@ -391,7 +439,7 @@ const EndCard: React.FC<{ s: number }> = ({ s }) => {
     <AbsoluteFill style={{ background: `rgba(0,0,0,${u})`, alignItems: "center", justifyContent: "center", textAlign: "center" }}>
       <div style={{ color: WHITE, fontSize: 210, fontWeight: 600, letterSpacing: "-0.045em", opacity: u, scale: 1.05 - 0.05 * u + 0.008 * (s - cues.end) }}>Islet<span style={{ color: VIOLET, textShadow: `0 0 34px ${VIOLET}` }}>.</span></div>
       <div style={{ color: GREY, fontSize: 54, fontWeight: 500, letterSpacing: "-0.015em", marginTop: 8, opacity: ramp(s, cues.end + 0.5, cues.end + 0.8) }}>The notch Windows never had.</div>
-      <div style={{ color: vertical ? VIOLET : "#6e6e73", fontSize: vertical ? 58 : 30, fontWeight: vertical ? 600 : 400, marginTop: vertical ? 70 : 46, opacity: ramp(s, cues.end + 1, cues.end + 1.3) }}>{vertical ? "islet26.netlify.app" : "github.com/goprocker/Islet"}</div>
+      <div style={{ color: vertical ? VIOLET : "#6e6e73", fontSize: vertical ? 58 : 30, fontWeight: vertical ? 600 : 400, marginTop: vertical ? 70 : 46, opacity: ramp(s, cues.end + 1, cues.end + 1.3) }}>islet.loopfound.in</div>
       <AbsoluteFill style={{ background: "#000", opacity: fade }} />
     </AbsoluteFill>
   );
@@ -409,7 +457,9 @@ export const AppleEdit: React.FC = () => {
       <Line s={s} from={cues.music + 0.35} to={cues.agents - 0.1} text="Your music, live." top={900} size={100} vTop={620} vSize={112} words />
       <Line s={s} from={cues.agents + 0.3} to={cues.needsYou} text="Claude Code. Codex." top={900} size={100} vTop={1090} vSize={112} words />
       <Line s={s} from={cues.needsYou + 0.2} to={cues.toast - 0.05} text="Allow it from the notch." top={900} size={92} vTop={1090} vSize={104} words />
-      <Line s={s} from={cues.toast + 0.45} to={cues.burst - 0.05} text="Every message. In full." top={640} size={116} vTop={520} vSize={120} words />
+      <Line s={s} from={cues.toast + 0.45} to={cues.pet - 0.05} text="Every message. In full." top={640} size={116} vTop={520} vSize={120} words />
+      <Line s={s} from={cues.pet + 0.35} to={cues.pet + 1.95} text="Meet your pet." top={720} size={112} vTop={1020} words />
+      <Line s={s} from={cues.pet + 2.1} to={cues.burst - 0.05} text="It reads the room." top={720} size={112} vTop={1020} words />
       <Burst s={s} />
       <AltF4 s={s} />
       <Line s={s} from={cues.keyPress + 0.45} to={cues.stopB - 0.02} text="Still here." top={750} size={104} vTop={1000} />
