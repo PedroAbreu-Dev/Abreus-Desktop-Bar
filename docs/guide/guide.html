@@ -75,11 +75,11 @@ pre.t { padding: 3mm 4mm; margin: 1.5mm 0 1.5mm; font-size: 8pt; }
   <p style="color:#6e6e73">Music, Claude Code and Codex activity, notifications, battery and more,<br>in one small black pill at the top of your screen.</p>
   <div class="meta">
     <div><small>MADE BY</small><b>Gopinath</b></div>
-    <div><small>VERSION</small><b>2.6.16</b></div>
+    <div><small>VERSION</small><b>2.6.20</b></div>
     <div><small>PLATFORM</small><b>Windows 10 / 11</b></div>
     <div><small>BUILT WITH</small><b>Electron 45</b></div>
   </div>
-  <div class="foot"><span>© 2026 Gopinath. All rights reserved.</span><span>Updated 28 Nov 2026 · islet.loopfound.in · github.com/goprocker/Islet</span></div>
+  <div class="foot"><span>© 2026 Gopinath. All rights reserved.</span><span>Updated 13 Dec 2026 · islet.loopfound.in · github.com/goprocker/Islet</span></div>
 </section>
 
 <section class="page">
@@ -687,6 +687,27 @@ node_modules\electron\dist\electron.exe . --remote-debugging-port=9333</pre>
     <li><b>Agents</b>: Claude Code's PowerShell activity shows too, and the build and test badge counts Node's spec reporter results.</li>
     <li><b>Do Not Disturb</b> hides Islet's information pop-ups; low-battery warnings and permission cards still show.</li>
     <li><b>Spotify</b> sign-in tokens are stored encrypted, and a revoked sign-in asks you to connect again.</li>
+  </ul>
+  <div class="foot"><span>Islet · Project Guide</span><span>© 2026 Gopinath. All rights reserved.</span><span class="n"></span></div>
+</section>
+
+<section class="page">
+  <div class="kick">SECTION 14 · 2.6.20</div>
+  <h1>What's new in 2.6.20</h1>
+  <div class="lead">Phone drop gets progress and cancel, low-battery alerts come earlier, and the desktop logs can go to PostHog.</div>
+  <h2>Phone drop and battery</h2>
+  <ul>
+    <li><b>Phone drop</b> shows upload progress and lets you cancel a transfer. A cancelled or failed upload is cleaned up once Windows releases the file.</li>
+    <li><b>Low battery</b> warns at 20%, 10% and 5%.</li>
+  </ul>
+  <h2>Settings and fixes</h2>
+  <ul>
+    <li><b>Saving other settings</b> no longer re-applies the Windows notification-banner settings. A failed banner sync can still be retried.</li>
+  </ul>
+  <h2>Diagnostics and build</h2>
+  <ul>
+    <li><b>Desktop logs</b>: startup, shutdown and update-download records can be exported to PostHog in the EU. They include app and runtime versions and the environment, but never clipboard text, notification contents, file paths, tokens or agent activity. The privacy notice describes this.</li>
+    <li><b>Electron 45.6.1</b>, and the build-time <code>glob</code> is replaced with a patched version. Building from source needs Node 22.12 or newer.</li>
   </ul>
   <div class="foot"><span>Islet · Project Guide</span><span>© 2026 Gopinath. All rights reserved.</span><span class="n"></span></div>
 </section>

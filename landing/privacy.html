@@ -47,7 +47,7 @@ a{color:inherit}
 <p>Islet has no account. Settings, notification contents, agent activity, clipboard history and shelf file paths stay on your PC and are not included in diagnostics.</p>
 <p>Clipboard history is kept in memory only and never written to disk. The agent hook server listens on your PC only (127.0.0.1).</p>
 <p><strong>Phone drop:</strong> when you open it, Islet starts a temporary server on your local network so your phone can send files. The QR secret stays in the browser fragment and every list, upload and download uses a one-time signed proof, so captured HTTP requests cannot reveal or replay that reusable capability. File contents still travel over local HTTP without encryption, so someone else on the same network could see or change a file in transit. Use Phone drop only on a private network you trust, such as your home Wi-Fi, and not on public or shared Wi-Fi. Files go straight from your phone to your PC without passing through any outside server, and the server stops when you close Phone drop or after 10 minutes.</p>
-<p><strong>Desktop diagnostics:</strong> the installed app sends startup, shutdown and update-download log records to PostHog in the EU. Records include the app version, platform, Electron version and whether the app runs from source or as an installed build. They do not include file paths, tokens, clipboard text, notification contents or agent activity. These are diagnostic logs, not unique-user or completed-install counts.</p>
+<p><strong>Desktop diagnostics:</strong> Islet sends startup, shutdown and update-download log records to PostHog in the EU, from installed builds and from source runs. Records include the app version, platform, Electron version and whether the app runs from source or as an installed build. They do not include file paths, tokens, clipboard text, notification contents or agent activity. These are diagnostic logs, not unique-user or completed-install counts.</p>
 <p>The installed app checks GitHub for updates and downloads them from there. GitHub receives your IP address when it does, and this check can't be turned off. The app also goes online for these optional features:</p>
 <ul>
 <li><strong>Lyrics:</strong> sends the song title and artist to lrclib.net.</li>
@@ -67,7 +67,7 @@ a{color:inherit}
 <p>This site doesn't set advertising cookies.</p>
 
 <h2>Your choices</h2>
-<p>You can turn off each optional online feature in the app's settings, and uninstalling removes the app.</p>
+<p>You can turn off each optional online feature in the app's settings, and uninstalling removes the app. Desktop diagnostics have no switch in the app yet. Website analytics runs only on this website, so you can block PostHog in your browser or use an ad blocker to stop it.</p>
 <p>To ask about your data, open an issue on GitHub (see below).</p>
 
 <h2>Changes and contact</h2>
