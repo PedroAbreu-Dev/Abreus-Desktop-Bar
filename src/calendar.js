@@ -224,7 +224,7 @@ function poll(url, onEvent) {
   if (!url) return onEvent(null);
   const run = async () => {
     try {
-      const r = await fetch(url);
+      const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const text = await r.text();
       if (!/^BEGIN:VCALENDAR\s*$/mi.test(text)) throw new Error('The response is not an iCalendar feed');

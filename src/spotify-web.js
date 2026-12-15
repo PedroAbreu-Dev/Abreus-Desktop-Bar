@@ -51,6 +51,7 @@ async function tokenRequest(params) {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams(params),
+    signal: AbortSignal.timeout(10000),
   });
   const j = await r.json();
   if (!r.ok) {
@@ -110,7 +111,7 @@ function connect(clientId) {
 async function api(method, p) {
   if (!connected()) throw new Error("Spotify was disconnected");
   if (Date.now() > auth.expires) await tokenRequest({ grant_type: "refresh_token", refresh_token: auth.refresh, client_id: auth.clientId });
-  const r = await fetch(`https://api.spotify.com/v1${p}`, { method, headers: { Authorization: `Bearer ${auth.access}` } });
+  const r = await fetch(`https://api.spotify.com/v1${p}`, { method, headers: { Authorization: `Bearer ${auth.access}` }, signal: AbortSignal.timeout(10000) });
   if (r.status === 204) return null;
   if (!r.ok) throw new Error(`${method} ${p} -> ${r.status}`);
   const t = await r.text();

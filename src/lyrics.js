@@ -21,7 +21,7 @@ function parse(lrc) {
 const clean = s => s.replace(/\s*[([].*?[)\]]/g, "").replace(/\s+-\s+.*$/, "").trim();
 
 async function json(url) {
-  const r = await fetch(url, { headers: UA });
+  const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(10000) });
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`lrclib ${r.status}`);
   return r.json();
