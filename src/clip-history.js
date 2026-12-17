@@ -22,7 +22,12 @@ function clipHistory({ max = 20, pins = [], save = () => {} } = {}) {
     },
     clear() { items = items.filter(i => i.pin); },
     wipe() { items = []; persist(); },
-    view: () => sorted().map(i => ({ id: i.id, text: i.t.replace(/\s+/g, " ").slice(0, 160), pin: i.pin })),
+    // view(q) keeps the items whose full text contains q (case-insensitive); each text is cut to a 160-char preview
+    view: (q = "") => {
+      const norm = s => s.replace(/\s+/g, " ").toLowerCase();
+      const needle = norm(String(q).trim());
+      return sorted().filter(i => !needle || norm(i.t).includes(needle)).map(i => ({ id: i.id, text: i.t.replace(/\s+/g, " ").slice(0, 160), pin: i.pin }));
+    },
     size: () => items.length,
   };
 }
