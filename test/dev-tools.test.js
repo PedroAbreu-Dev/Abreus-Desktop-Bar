@@ -30,6 +30,15 @@ test("git: branch, ahead/behind and changed files", () => {
   assert.deepEqual(dev.parseGit(""), { branch: "", ahead: 0, behind: 0, files: [] });
 });
 
+test("git: NUL-delimited status keeps non-ASCII and spaced filenames", () => {
+  const out = ["# branch.head main", "? café.txt", "? file with space.txt", "2 R. N... 100644 100644 100644 ddd eee R100 new name.txt\told name.txt"].join("\0") + "\0";
+  assert.deepEqual(dev.parseGit(out).files, [
+    { code: "?", file: "café.txt" },
+    { code: "?", file: "file with space.txt" },
+    { code: "R", file: "new name.txt" },
+  ]);
+});
+
 test("ports: dev listeners only, one per port, with process names", () => {
   const net = [
     "  Proto  Local Address          Foreign Address        State           PID",

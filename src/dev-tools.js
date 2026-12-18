@@ -6,10 +6,14 @@ const path = require("path");
 const { json: prettyJson } = require("./clip-actions");
 
 // ---- git ----
-// `git status --porcelain=v2 --branch` -> { branch, ahead, behind, files: [{ code, file }] }
+// `git status --porcelain=v2 --branch -z` -> { branch, ahead, behind, files: [{ code, file }] }
 function parseGit(text) {
   const out = { branch: "", ahead: 0, behind: 0, files: [] };
-  for (const line of String(text || "").split(/\r?\n/)) {
+  const raw = String(text || "");
+  const nulDelimited = raw.includes("\0");
+  const records = nulDelimited ? raw.split("\0") : raw.split(/\r?\n/);
+  for (let i = 0; i < records.length; i++) {
+    const line = records[i];
     if (line.startsWith("# branch.head ")) out.branch = line.slice(14);
     else if (line.startsWith("# branch.ab ")) {
       const m = line.match(/\+(\d+) -(\d+)/);
@@ -18,9 +22,9 @@ function parseGit(text) {
       const parts = line.split(" ");
       const xy = parts[1];
       // type 2 (rename) ends with "new<TAB>old"; keep the new name
-      const rest = parts.slice(line.startsWith("1 ") ? 8 : 9).join(" ").split("\t")[0];
+      const rest = line.startsWith("1 ") ? parts.slice(8).join(" ").split("\t")[0] : nulDelimited ? (records[++i] || parts.slice(9).join(" ")).split("\t")[0] : parts.slice(9).join(" ").split("\t")[0];
       out.files.push({ code: xy.replace(/\./g, "").slice(0, 1) || "M", file: rest });
-    } else if (line.startsWith("u ")) out.files.push({ code: "U", file: line.split(" ").slice(10).join(" ") });
+    } else if (line.startsWith("u ")) out.files.push({ code: "U", file: parts.slice(10).join(" ").split("\t")[0] });
     else if (line.startsWith("? ")) out.files.push({ code: "?", file: line.slice(2) });
   }
   if (out.branch === "(detached)") out.branch = "detached";

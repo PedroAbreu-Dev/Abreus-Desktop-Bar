@@ -882,7 +882,7 @@ const runOut = (cmd, args, opts = {}) => new Promise(resolve => execFile(cmd, ar
 ipcMain.handle("devGit", async (_, cwd) => {
   if (typeof cwd !== "string" || !cwd || !path.isAbsolute(cwd)) return null;
   try { if (!fs.statSync(cwd).isDirectory()) return null; } catch { return null; }
-  const out = await runOut("git", ["status", "--porcelain=v2", "--branch"], { cwd });
+  const out = await runOut("git", ["status", "--porcelain=v2", "--branch", "-z"], { cwd });
   if (out === null) return null;
   return { ...devTools.parseGit(out), repo: path.basename(cwd), cwd };
 });
