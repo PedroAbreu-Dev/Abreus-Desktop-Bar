@@ -3,6 +3,7 @@
 // functions that run programs take the runner as an argument.
 const fs = require("fs");
 const path = require("path");
+const { json: prettyJson } = require("./clip-actions");
 
 // ---- git ----
 // `git status --porcelain=v2 --branch` -> { branch, ahead, behind, files: [{ code, file }] }
@@ -71,7 +72,9 @@ function decode(input) {
   }
   // JSON object or array
   if (/^[[{]/.test(s)) {
-    try { return { kind: "json", title: "JSON", text: JSON.stringify(JSON.parse(s), null, 2) }; } catch {}
+    // prettyJson keeps each number's source text (big IDs, 1e400), unlike JSON.parse + stringify
+    const text = prettyJson(s, 2);
+    if (text) return { kind: "json", title: "JSON", text };
   }
   // Unix time in seconds or milliseconds (2001..2286)
   if (/^\d{10}(\d{3})?$/.test(s)) {
