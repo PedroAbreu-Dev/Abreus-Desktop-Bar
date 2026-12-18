@@ -50,8 +50,8 @@ test("Phone drop reuses a tab key on reload and tells missing-key users to resca
   const script=html.slice(start+"<script>".length,end);
   const saved=new Map(), requests=[];
   const open=hash=>{
-    const nodes={s:{textContent:""},f:{},files:{append(){}}};
-    const context={location:{hash,pathname:"/session/",href:"http://pc/session/"},history:{replaceState(){}},sessionStorage:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)},TextEncoder,URL,Uint8Array,Uint32Array,DataView,crypto:crypto.webcrypto,document:{getElementById:id=>nodes[id]},fetch:async (url,opts)=>{requests.push({url:String(url),opts});return {ok:true,json:async()=>[]};},setTimeout};
+    const nodes={s:{textContent:""},f:{},files:{replaceChildren(){}},refresh:{},"refresh-status":{}};
+    const context={location:{hash,pathname:"/session/",href:"http://pc/session/"},history:{replaceState(){}},sessionStorage:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)},TextEncoder,URL,Uint8Array,Uint32Array,DataView,crypto:crypto.webcrypto,document:{getElementById:id=>nodes[id],addEventListener(){},visibilityState:"hidden"},fetch:async (url,opts)=>{requests.push({url:String(url),opts});return {ok:true,json:async()=>[]};},setTimeout,setInterval(){}};
     vm.runInNewContext(script,context);return nodes;
   };
   const key="a".repeat(64); open("#"+key); await new Promise(r=>setImmediate(r));

@@ -173,7 +173,7 @@ The dock row opens a tall view with every tool, each in its own panel:
 
 | Tool | What it does |
 |---|---|
-| 📱 **Phone drop** | A temporary page on your local network: scan the QR code, send files to the shelf, take shelf files back. Stops after 10 minutes. |
+| 📱 **Phone drop** | A temporary page on your local network: scan the QR code, send files to the shelf, take shelf files back, and refresh the shelf list automatically when it changes. Stops after 10 minutes. |
 | 🔗 **Links** | Your saved links, one click away |
 | 🕒 **World clock** | Times in other cities |
 | 📋 **Clipboard** · 📝 **Notes** · 🗂️ **Shelf** | History with pins, quick notes, drag files in and out |

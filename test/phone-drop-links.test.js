@@ -42,11 +42,45 @@ test("the reusable secret stays in the QR fragment and API traffic is authentica
     const script = html.slice(open, html.indexOf("</script", open));
     assert.ok(open > 0 && script.length > 0);
     const element = {};
-    const context = { location: { hash: u.hash, pathname: u.pathname, href: url }, history: { replaceState() { } }, TextEncoder, URL, Uint8Array, Uint32Array, DataView, crypto: { getRandomValues: b => b.fill(1) }, fetch: async () => ({ ok: false }), document: { getElementById: () => element }, setTimeout };
+    const context = { location: { hash: u.hash, pathname: u.pathname, href: url }, history: { replaceState() { } }, TextEncoder, URL, Uint8Array, Uint32Array, DataView, crypto: { getRandomValues: b => b.fill(1) }, fetch: async () => ({ ok: false }), document: { getElementById: () => element, addEventListener() {}, visibilityState: "hidden" }, setTimeout, setInterval() {} };
     vm.runInNewContext(`${script};globalThis.browserHmac=(key,message)=>hx(hmac(bytes(key),enc.encode(message)))`, context);
     assert.strictEqual(context.browserHmac("11".repeat(32), "\n\nrequest"), pd.proof("11".repeat(32), "", "", "request"));
     assert.strictEqual((await plain(new URL("list", u)))[0], 401);
     assert.strictEqual((await signed(url, "list").get())[0], 200);
+  } finally { pd.stop(); }
+});
+
+test("Phone drop refresh replaces the shelf list and keeps it on failure", { skip: !lan }, async () => {
+  const d = fs.mkdtempSync(os.tmpdir() + "/pdr");
+  const url = await pd.start({ dir: d, shelf: () => [], onFile() {} });
+  try {
+    const [, html] = await plain(url);
+    const open = html.indexOf(">", html.indexOf("<script")) + 1;
+    const script = html.slice(open, html.indexOf("</script", open));
+    const elements = {};
+    const element = () => ({ children: [], append(child) { this.children.push(child); }, replaceChildren(...items) { this.children = items; } });
+    const responses = [
+      { ok: true, json: async () => [{ id: "1", name: "first.txt" }] },
+      { ok: true, json: async () => [{ id: "1", name: "first.txt" }, { id: "2", name: "second.txt" }] },
+      { ok: false }
+    ];
+    const context = {
+      location: { hash: new URL(url).hash, pathname: new URL(url).pathname, href: url },
+      history: { replaceState() {} }, TextEncoder, URL, Uint8Array, Uint32Array, DataView,
+      crypto: { getRandomValues: b => b.fill(1) },
+      fetch: async () => responses.shift(),
+      document: { getElementById: id => elements[id] ||= element(), createElement: element, addEventListener() {}, visibilityState: "hidden" },
+      setTimeout, setInterval() {}
+    };
+    vm.createContext(context);
+    vm.runInContext(script, context);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepStrictEqual(elements.files.children.map(li => li.children[0].textContent), ["first.txt"]);
+    await elements.refresh.onclick();
+    assert.deepStrictEqual(elements.files.children.map(li => li.children[0].textContent), ["first.txt", "second.txt"]);
+    await elements.refresh.onclick();
+    assert.deepStrictEqual(elements.files.children.map(li => li.children[0].textContent), ["first.txt", "second.txt"]);
+    assert.strictEqual(elements["refresh-status"].textContent, "Couldn't refresh shelf. Try again.");
   } finally { pd.stop(); }
 });
 
@@ -155,8 +189,8 @@ test("the page uploads with XHR so progress events arrive, and Cancel aborts the
     }
     const context = {
       location: { hash: u.hash, pathname: u.pathname, href: url }, history: { replaceState() { } }, TextEncoder, URL, Uint8Array, Uint32Array, DataView,
-      crypto: { getRandomValues: b => b.fill(1) }, fetch: () => new Promise(() => { }), XMLHttpRequest: FakeXHR, setTimeout,
-      document: { getElementById: id => els[id] || (els[id] = el()), createElement: () => el() }
+      crypto: { getRandomValues: b => b.fill(1) }, fetch: () => new Promise(() => { }), XMLHttpRequest: FakeXHR, setTimeout, setInterval() {},
+      document: { getElementById: id => els[id] || (els[id] = el()), createElement: () => el(), addEventListener() {}, visibilityState: "hidden" }
     };
     vm.createContext(context);
     vm.runInContext(script, context);
