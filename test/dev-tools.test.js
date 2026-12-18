@@ -64,6 +64,12 @@ test("decode: JWT, JSON, timestamps, base64, URL encoding", () => {
   assert.equal(dev.decode(""), null);
 });
 
+test("decode: JSON keeps every number's exact text", () => {
+  const out = dev.decode('{"id":9007199254740993,"big":1e400}').text;
+  assert.match(out, /"id": 9007199254740993/);
+  assert.match(out, /"big": 1e400/);
+});
+
 test("snippets: defaults, save, and junk filtered", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "islet-snip-"));
   assert.deepEqual(dev.loadSnippets(dir), dev.DEFAULT_SNIPPETS);
