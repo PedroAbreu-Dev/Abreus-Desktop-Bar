@@ -53,11 +53,17 @@ test("a write that fails part-way leaves settings.json intact", () => {
   });
 });
 
-test("settings.json stays a symlink and the file it points to is updated", () => {
+test("settings.json stays a symlink and the file it points to is updated", t => {
   withHome({ ".dotfiles/settings.json": JSON.stringify({ model: "x" }) }, (bridge, read) => {
     const home = os.homedir();
     fs.mkdirSync(path.join(home, ".claude"), { recursive: true });
-    fs.symlinkSync(path.join(home, ".dotfiles", "settings.json"), path.join(home, ".claude", "settings.json"));
+    try {
+      fs.symlinkSync(path.join(home, ".dotfiles", "settings.json"), path.join(home, ".claude", "settings.json"));
+    } catch (e) {
+      // Windows without Developer Mode or admin rights can't create symlinks
+      if (e.code === "EPERM") return t.skip("this machine can't create symlinks");
+      throw e;
+    }
     bridge.install();
     assert.ok(fs.lstatSync(path.join(home, ".claude", "settings.json")).isSymbolicLink());
     assert.ok(bridge.installed());
