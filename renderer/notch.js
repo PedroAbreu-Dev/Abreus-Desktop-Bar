@@ -1237,9 +1237,13 @@ OPENED.searchPanel = () => { $("searchInput").value = ""; searchHits = []; searc
 window.bridge.onSearchDone(msg => toast({ hud: "search", app: "Search", svg: hudSvg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'), color: "#3a3a3c", title: msg, ms: 1800 }));
 
 let clipItems = [];
-function drawClips() {
-  const q = $("clipSearch").value.trim().toLowerCase();
-  const shown = clipItems.filter(c => !q || c.text.toLowerCase().includes(q));
+let clipSeq = 0;
+// The search runs in main over the full stored text; only the latest request is drawn
+async function drawClips() {
+  const q = $("clipSearch").value.trim();
+  const seq = ++clipSeq;
+  const shown = q ? await window.bridge.searchClips(q) : clipItems;
+  if (seq !== clipSeq) return;
   $("clipEmpty").hidden = clipItems.length > 0;
   $("clipList").replaceChildren(...shown.map(({ text, pin, id }) => {
     const li = document.createElement("li"), b = document.createElement("button");
