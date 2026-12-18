@@ -1,4 +1,4 @@
-﻿// Phone drop: a temporary LAN page. The QR fragment holds the secret (fragments never
+// Phone drop: a temporary LAN page. The QR fragment holds the secret (fragments never
 // travel in HTTP); each API request proves it with a nonce-bound HMAC, so observed HTTP
 // traffic cannot reveal or replay the reusable capability.
 const http = require("http");
@@ -8,12 +8,17 @@ const path = require("path");
 const crypto = require("crypto");
 
 const LIFETIME = 10 * 60 * 1000;
+const HARD_CAP = 60 * 60 * 1000;
 const MAX_FILE = 2 * 1024 ** 3;
 let server = null, session = "", secret = "", stopTimer = null, url = "", starting = null, abortStart = null;
+let active = 0, hardDeadline = 0, idleMs = LIFETIME;
 const connections = new Set(), nonces = new Set();
 
 function lanAddress(ifaces = os.networkInterfaces()) {
-  for (const list of Object.values(ifaces)) {
+  // Prefer ordinary LAN interfaces; retain virtual-only setups as a fallback.
+  const virtual = /vethernet|wsl|docker|virtualbox|vmware|vpn|wireguard|tailscale|zerotier|tunnel|tap-|tun[0-9]|loopback/i;
+  const entries = Object.entries(ifaces).sort(([a], [b]) => Number(virtual.test(a)) - Number(virtual.test(b)));
+  for (const [, list] of entries) {
     for (const a of list || []) {
       if (a.family === "IPv4" && !a.internal && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a.address)) return a.address;
     }
@@ -48,151 +53,64 @@ const page = () => `<!doctype html><html lang="en"><head><meta charset="utf-8"><
 <style>body{margin:0;background:#000;color:#f5f5f7;font:16px system-ui,sans-serif;padding:24px 16px}h1{font-size:22px;margin:0 0 4px}p{color:#8e8e93;margin:0 0 20px}
 label{display:block;background:#1c1c1e;border-radius:16px;padding:28px;text-align:center;font-weight:600}input{display:none}
 ul{list-style:none;padding:0;margin:24px 0 0}li button{display:block;width:100%;border:0;background:#1c1c1e;border-radius:12px;padding:12px 14px;margin-bottom:6px;color:#fff;text-align:left;font:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.shelf-heading{display:flex;align-items:center;gap:12px;margin-top:24px}
-.shelf-heading h2{font-size:18px;margin:0;flex:1}
-.shelf-heading button{border:0;border-radius:10px;background:#1c1c1e;color:#fff;padding:10px 16px;font:inherit;font-weight:600;min-height:44px}
-.shelf-heading button:disabled{opacity:.6}
-#refresh-status{color:#bf8cff;font-size:13px}
-#s{margin-top:14px;color:#bf8cff}</style></head><body>
+#s{margin-top:14px;color:#bf8cff}#p>div{margin-top:8px;font-size:14px;color:#8e8e93}progress{display:block;width:100%;margin-top:4px}
+#c{margin-top:12px;background:#1c1c1e;color:#fff;border:0;border-radius:12px;padding:10px 16px;font:inherit}#refresh{margin-top:12px;background:#1c1c1e;color:#fff;border:0;border-radius:12px;padding:10px 16px;font:inherit;min-height:44px}#refresh:disabled{opacity:.6}</style></head><body>
 <h1>Islet drop</h1><p>Send files to your PC, or take files from its shelf.</p>
-<label>Choose files to send<input id="f" type="file" multiple></label>
-<div id="s"></div>
-<div class="shelf-heading">
-  <h2>Files on your PC</h2>
-  <button id="refresh" type="button">Refresh</button>
-  <span id="refresh-status" aria-live="polite"></span>
-</div>
-<ul id="files"></ul>
-<script>const hex=location.hash.slice(1);history.replaceState(null,"",location.pathname);const enc=new TextEncoder();
+<label>Choose files to send<input id="f" type="file" multiple></label><div id="s"></div><div id="p"></div><button id="c" hidden onclick="cancelAll=true;if(current)current.abort()">Cancel all uploads</button><div><button id="refresh" type="button">Refresh shelf</button><span id="refresh-status" role="status" aria-live="polite"></span></div><ul id="files"></ul>
+<script>const storageKey="islet-drop:"+location.pathname;let hex=location.hash.slice(1);
+try{if(/^[0-9a-f]{64}$/.test(hex)){sessionStorage.setItem(storageKey,hex)}else{hex=sessionStorage.getItem(storageKey)||""}}catch{}
+history.replaceState(null,"",location.pathname);const enc=new TextEncoder();
+if(!/^[0-9a-f]{64}$/.test(hex)){document.getElementById("s").textContent="Session unavailable. Scan the QR code again.";document.getElementById("f").disabled=true}
 const bytes=s=>new Uint8Array((s.match(/../g)||[]).map(x=>parseInt(x,16)));const hx=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
 const K=[1116352408,1899447441,3049323471,3921009573,961987163,1508970993,2453635748,2870763221,3624381080,310598401,607225278,1426881987,1925078388,2162078206,2614888103,3248222580,3835390401,4022224774,264347078,604807628,770255983,1249150122,1555081692,1996064986,2554220882,2821834349,2952996808,3210313671,3336571891,3584528711,113926993,338241895,666307205,773529912,1294757372,1396182291,1695183700,1986661051,2177026350,2456956037,2730485921,2820302411,3259730800,3345764771,3516065817,3600352804,4094571909,275423344,430227734,506948616,659060556,883997877,958139571,1322822218,1537002063,1747873779,1955562222,2024104815,2227730452,2361852424,2428436474,2756734187,3204031479,3329325298];
 function sha(m){const l=m.length,n=((l+9+63)>>6)<<6,b=new Uint8Array(n);b.set(m);b[l]=128;new DataView(b.buffer).setUint32(n-4,l*8);let h=[1779033703,3144134277,1013904242,2773480762,1359893119,2600822924,528734635,1541459225];for(let o=0;o<n;o+=64){const w=new Uint32Array(64),v=new DataView(b.buffer,o,64);for(let i=0;i<16;i++)w[i]=v.getUint32(i*4);for(let i=16;i<64;i++){const x=w[i-15],y=w[i-2],s0=(x>>>7|x<<25)^(x>>>18|x<<14)^(x>>>3),s1=(y>>>17|y<<15)^(y>>>19|y<<13)^(y>>>10);w[i]=(w[i-16]+s0+w[i-7]+s1)>>>0}let[a,c,d,e,f,g,j,k]=h;for(let i=0;i<64;i++){const s1=(f>>>6|f<<26)^(f>>>11|f<<21)^(f>>>25|f<<7),ch=(f&g)^(~f&j),t1=(k+s1+ch+K[i]+w[i])>>>0,s0=(a>>>2|a<<30)^(a>>>13|a<<19)^(a>>>22|a<<10),maj=(a&c)^(a&d)^(c&d),t2=(s0+maj)>>>0;k=j;j=g;g=f;f=(e+t1)>>>0;e=d;d=c;c=a;a=(t1+t2)>>>0}h=[h[0]+a>>>0,h[1]+c>>>0,h[2]+d>>>0,h[3]+e>>>0,h[4]+f>>>0,h[5]+g>>>0,h[6]+j>>>0,h[7]+k>>>0]}const out=new Uint8Array(32),v=new DataView(out.buffer);h.forEach((x,i)=>v.setUint32(i*4,x));return out}
 function hmac(k,m){const i=new Uint8Array(64),o=new Uint8Array(64);i.fill(54);o.fill(92);k.forEach((x,n)=>{i[n]^=x;o[n]^=x});const inner=new Uint8Array(64+m.length);inner.set(i);inner.set(m,64);const ih=sha(inner),outer=new Uint8Array(96);outer.set(o);outer.set(ih,64);return sha(outer)}
-async function signed(rel,options={}){const u=new URL(rel,location.href),nonce=hx(crypto.getRandomValues(new Uint8Array(16))),method=options.method||"GET",target=u.pathname+u.search,p=hx(hmac(bytes(hex),enc.encode(nonce+"\\n"+method+"\\n"+target)));return fetch(u,{...options,headers:{...(options.headers||{}),"X-Islet-Nonce":nonce,"X-Islet-Proof":p}})}
+function sign(rel,method){const u=new URL(rel,location.href),nonce=hx(crypto.getRandomValues(new Uint8Array(16))),target=u.pathname+u.search,p=hx(hmac(bytes(hex),enc.encode(nonce+"\\n"+method+"\\n"+target)));return{u,h:{"X-Islet-Nonce":nonce,"X-Islet-Proof":p}}}
+async function signed(rel,options={}){const{u,h}=sign(rel,options.method||"GET");return fetch(u,{...options,headers:{...(options.headers||{}),...h}})}
+let current=null,cancelAll=false;
+// XHR rather than fetch: only XHR reports upload progress, and abort() cancels the send
+function upload(f,name,onProgress){return new Promise((resolve,reject)=>{const{u,h}=sign("up?name="+encodeURIComponent(name),"POST"),x=new XMLHttpRequest();x.open("POST",u);for(const k in h)x.setRequestHeader(k,h[k]);x.upload.onprogress=e=>{if(e.lengthComputable)onProgress(e.loaded/e.total)};x.onload=()=>x.status>=200&&x.status<300?resolve():reject(new Error("failed"));x.onerror=()=>reject(new Error("failed"));x.onabort=()=>reject(new Error("cancelled"));current=x;x.send(f)})}
+let loading=false,previousFiles=null;
+async function load(manual=false){if(loading||!/^[0-9a-f]{64}$/.test(hex))return;loading=true;const button=document.getElementById("refresh"),status=document.getElementById("refresh-status");if(manual){button.disabled=true;status.textContent="Refreshing..."}try{const r=await signed("list");if(!r.ok)throw new Error("Session expired");const list=await r.json(),ul=document.getElementById("files");if(!previousFiles||JSON.stringify(list)!==JSON.stringify(previousFiles)){const items=list.map(f=>{const li=document.createElement("li"),b=document.createElement("button");b.textContent=f.name;b.onclick=async()=>{const x=await signed("f/"+f.id);if(!x.ok)return;const a=document.createElement("a");a.href=URL.createObjectURL(await x.blob());a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};li.append(b);return li});ul.replaceChildren(...items);previousFiles=list}if(manual)status.textContent=list.length+" files on shelf"}catch{if(manual)status.textContent="Couldn't refresh shelf. Try again.";else document.getElementById("s").textContent="Session expired. Scan the QR code again."}finally{loading=false;if(manual)button.disabled=false}}
+document.getElementById("refresh").onclick=()=>load(true);
+setInterval(()=>{if(document.visibilityState==="visible")load()},5000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")load()});
+document.getElementById("f").onchange=async e=>{const s=document.getElementById("s"),box=document.getElementById("p"),stop=document.getElementById("c"),list=[...e.target.files],bad=[];let ok=0,cancelled=0;box.replaceChildren();cancelAll=false;
+for(const f of list){if(cancelAll)break;const row=document.createElement("div"),bar=document.createElement("progress");bar.max=1;bar.value=0;row.textContent=f.name;row.append(bar);box.append(row);stop.hidden=false;s.textContent="Sending "+f.name+"...";
+try{await upload(f,f.name,v=>{bar.value=v;s.textContent="Sending "+f.name+"... "+Math.round(v*100)+"%"});ok++}catch(err){if(err.message==="cancelled")cancelled++;else bad.push(f.name)}finally{current=null}}
+stop.hidden=true;box.replaceChildren();s.textContent=bad.length?"Couldn't send "+bad.join(", ")+(ok?" ("+ok+" sent)":"")+". Pick again to retry.":cancelled?"Cancelled "+cancelled+(ok?" ("+ok+" sent)":"")+".":(ok>1?"Sent "+ok+" files":"Sent "+list[0].name);e.target.value=""};load()</script></body></html>`;
 
-let loading = false;
-let previousFiles = null;
-
-function setStatus(status, message) {
-  if (status.textContent !== message) status.textContent = message;
-}
-
-async function load(manual = false) {
-  if (loading) return;
-
-  loading = true;
-  const button = document.getElementById("refresh");
-  const status = document.getElementById("refresh-status");
-  const ul = document.getElementById("files");
-
-  if (manual) {
-    button.disabled = true;
-    setStatus(status, "Refreshing...");
-  }
-
-  try {
-    const r = await signed("list");
-    if (!r.ok) throw new Error("Could not load shelf");
-
-    const list = await r.json();
-    const changed = !previousFiles ||
-      list.length !== previousFiles.length ||
-      list.some((f, i) =>
-        f.id !== previousFiles[i].id || f.name !== previousFiles[i].name
-      );
-
-    if (changed) {
-      const items = [];
-
-      for (const f of list) {
-        const li = document.createElement("li");
-        const b = document.createElement("button");
-
-        b.textContent = f.name;
-        b.onclick = async () => {
-          const x = await signed("f/" + f.id);
-          if (!x.ok) return;
-
-          const a = document.createElement("a");
-          a.href = URL.createObjectURL(await x.blob());
-          a.download = f.name;
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-        };
-
-        li.append(b);
-        items.push(li);
-      }
-
-      ul.replaceChildren(...items);
-    }
-
-    previousFiles = list.map(f => ({ id: f.id, name: f.name }));
-
-    if (manual) {
-      setStatus(status, list.length
-        ? String(list.length) + " " + (list.length === 1 ? "file" : "files") + " available"
-        : "No files on shelf");
-    }
-  } catch {
-    if (manual) {
-      setStatus(status, "Couldn't refresh shelf. Try again.");
-    }
-  } finally {
-    loading = false;
-    if (manual) button.disabled = false;
-  }
-}
-
-document.getElementById("f").onchange = async e => {
-  const s = document.getElementById("s");
-  const list = [...e.target.files];
-  const bad = [];
-  let ok = 0;
-
-  for (const f of list) {
-    s.textContent = "Sending " + f.name + "...";
-    try {
-      const r = await signed("up?name=" + encodeURIComponent(f.name), {
-        method: "POST",
-        body: f
-      });
-      if (r.ok) ok++;
-      else bad.push(f.name);
-    } catch {
-      bad.push(f.name);
-    }
-  }
-
-  s.textContent = bad.length
-    ? "Couldn't send " + bad.join(", ") + (ok ? " (" + ok + " sent)" : "") + ". Pick again to retry."
-    : (ok > 1 ? "Sent " + ok + " files" : "Sent " + list[0].name);
-
-  e.target.value = "";
-};
-
-document.getElementById("refresh").onclick = () => load(true);
-
-load();
-
-setInterval(() => {
-  if (document.visibilityState === "visible") load();
-}, 5000);
-
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") load();
-});
-</script></body></html>`;
-function start({ dir, shelf, onFile, lifetime = LIFETIME }) {
+// The lifetime counts idle time: it restarts when the last running transfer ends, and the session
+// never runs past HARD_CAP from its start. A transfer still running at the deadline is allowed to finish.
+function arm(ms) {
   clearTimeout(stopTimer);
-  stopTimer = setTimeout(stop, lifetime);
+  stopTimer = setTimeout(onLifetime, Math.max(0, Math.min(ms, hardDeadline - Date.now())));
+}
+function onLifetime() {
+  if (active > 0 && Date.now() < hardDeadline) return arm(idleMs);
+  stop();
+}
+// emitter: the response for a download (it streams after the request ends), the request for an upload
+function track(emitter, srv) {
+  active++;
+  emitter.once("close", () => {
+    if (server !== srv) return;
+    if (--active === 0) arm(idleMs);
+  });
+}
+
+function start({ dir, shelf, onFile, lifetime = LIFETIME }) {
   // one startup per session: a caller that arrives while the server is still binding shares its promise
   if (starting) return starting;
+  idleMs = lifetime;
   const host = lanAddress();
   if (!host) return Promise.reject(new Error("Connect to Wi-Fi or Ethernet to use Phone drop."));
   session = crypto.randomBytes(8).toString("hex");
   secret = crypto.randomBytes(32).toString("hex");
   nonces.clear();
+  active = 0;
+  hardDeadline = Date.now() + HARD_CAP;
+  arm(idleMs);
   const srv = server = http.createServer((req, res) => {
     let u;
     try { u = new URL(req.url, "http://x"); } catch { res.writeHead(400); return res.end(); }
@@ -218,11 +136,14 @@ function start({ dir, shelf, onFile, lifetime = LIFETIME }) {
     }
     if (req.method === "GET" && parts[1] === "f" && files.some(x => x.id === parts[2])) {
       const f = files.find(x => x.id === parts[2]);
+      track(res, srv);
       if (!fs.existsSync(f.path)) { res.writeHead(404); return res.end(); }
       res.writeHead(200, { "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}` });
       return fs.createReadStream(f.path).on("error", () => res.destroy()).pipe(res);
     }
     if (req.method === "POST" && parts[1] === "up") {
+      // tracked on the response: it ends only after the file is written and renamed
+      track(res, srv);
       if (Number(req.headers["content-length"]) > MAX_FILE) { res.writeHead(413); return res.end(); }
       // a missing, blocked or read-only upload folder fails this one request, not the server
       let p, tmp;
@@ -235,7 +156,11 @@ function start({ dir, shelf, onFile, lifetime = LIFETIME }) {
       const out = fs.createWriteStream(tmp, { flags: "wx" });
       const fail = code => {
         if (done) return;
-        done = true; req.unpipe(out); out.destroy(); fs.rm(tmp, { force: true }, () => { });
+        done = true; req.unpipe(out);
+        // Windows can reject deletion while the stream still holds the file open.
+        const removePartial = () => fs.rm(tmp, { force: true }, () => { });
+        if (out.closed) removePartial(); else out.once("close", removePartial);
+        out.destroy();
         if (!res.headersSent && !res.destroyed) { res.writeHead(code); res.end(); }
       };
       req.on("data", c => { size += c.length; if (size > MAX_FILE) { fail(413); req.destroy(); } });
@@ -280,10 +205,10 @@ function start({ dir, shelf, onFile, lifetime = LIFETIME }) {
 function stop() {
   clearTimeout(stopTimer); server?.close();
   for (const socket of connections) socket.destroy();
-  connections.clear(); nonces.clear();
+  connections.clear(); nonces.clear(); active = 0;
   abortStart?.();
   abortStart = null;
   server = null; starting = null; url = ""; session = ""; secret = "";
 }
 
-module.exports = { start, stop, lanAddress, safeName, freePath, proof };
+module.exports = { page, start, stop, lanAddress, safeName, freePath, proof };

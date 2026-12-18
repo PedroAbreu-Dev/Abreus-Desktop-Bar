@@ -1,4 +1,4 @@
-﻿const test = require("node:test");
+const test = require("node:test");
 const assert = require("node:assert");
 const http = require("http");
 const fs = require("fs");
@@ -42,17 +42,45 @@ test("the reusable secret stays in the QR fragment and API traffic is authentica
     const script = html.slice(open, html.indexOf("</script", open));
     assert.ok(open > 0 && script.length > 0);
     const element = {};
-    const context = {
-      location: { hash: u.hash, pathname: u.pathname, href: url }, history: { replaceState() { } }, TextEncoder, URL, Uint8Array, Uint32Array, DataView, crypto: { getRandomValues: b => b.fill(1) }, fetch: async () => ({ ok: false }), document: {
-        getElementById: () => element,
-        addEventListener() { },
-        visibilityState: "visible"
-      }, setTimeout, setInterval: () => 1, clearInterval() { }
-    };
+    const context = { location: { hash: u.hash, pathname: u.pathname, href: url }, history: { replaceState() { } }, TextEncoder, URL, Uint8Array, Uint32Array, DataView, crypto: { getRandomValues: b => b.fill(1) }, fetch: async () => ({ ok: false }), document: { getElementById: () => element, addEventListener() {}, visibilityState: "hidden" }, setTimeout, setInterval() {} };
     vm.runInNewContext(`${script};globalThis.browserHmac=(key,message)=>hx(hmac(bytes(key),enc.encode(message)))`, context);
     assert.strictEqual(context.browserHmac("11".repeat(32), "\n\nrequest"), pd.proof("11".repeat(32), "", "", "request"));
     assert.strictEqual((await plain(new URL("list", u)))[0], 401);
     assert.strictEqual((await signed(url, "list").get())[0], 200);
+  } finally { pd.stop(); }
+});
+
+test("Phone drop refresh replaces the shelf list and keeps it on failure", { skip: !lan }, async () => {
+  const d = fs.mkdtempSync(os.tmpdir() + "/pdr");
+  const url = await pd.start({ dir: d, shelf: () => [], onFile() {} });
+  try {
+    const [, html] = await plain(url);
+    const open = html.indexOf(">", html.indexOf("<script")) + 1;
+    const script = html.slice(open, html.indexOf("</script", open));
+    const elements = {};
+    const element = () => ({ children: [], append(child) { this.children.push(child); }, replaceChildren(...items) { this.children = items; } });
+    const responses = [
+      { ok: true, json: async () => [{ id: "1", name: "first.txt" }] },
+      { ok: true, json: async () => [{ id: "1", name: "first.txt" }, { id: "2", name: "second.txt" }] },
+      { ok: false }
+    ];
+    const context = {
+      location: { hash: new URL(url).hash, pathname: new URL(url).pathname, href: url },
+      history: { replaceState() {} }, TextEncoder, URL, Uint8Array, Uint32Array, DataView,
+      crypto: { getRandomValues: b => b.fill(1) },
+      fetch: async () => responses.shift(),
+      document: { getElementById: id => elements[id] ||= element(), createElement: element, addEventListener() {}, visibilityState: "hidden" },
+      setTimeout, setInterval() {}
+    };
+    vm.createContext(context);
+    vm.runInContext(script, context);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepStrictEqual(elements.files.children.map(li => li.children[0].textContent), ["first.txt"]);
+    await elements.refresh.onclick();
+    assert.deepStrictEqual(elements.files.children.map(li => li.children[0].textContent), ["first.txt", "second.txt"]);
+    await elements.refresh.onclick();
+    assert.deepStrictEqual(elements.files.children.map(li => li.children[0].textContent), ["first.txt", "second.txt"]);
+    assert.strictEqual(elements["refresh-status"].textContent, "Couldn't refresh shelf. Try again.");
   } finally { pd.stop(); }
 });
 
@@ -137,121 +165,55 @@ test("an expired session stops accepting requests", { skip: !lan }, async () => 
   await assert.rejects(() => signed(url, "list").get());
 });
 
-async function createPhoneDropBrowser(url, responses) {
-  const [, html] = await plain(url);
-  const open = html.indexOf(">", html.indexOf("<script")) + 1;
-  const script = html.slice(open, html.indexOf("</script", open));
-
-  const elements = {
-    refresh: { disabled: false },
-    "refresh-status": { textContent: "" },
-    files: {
-      children: [],
-      replaceChildren(...items) {
-        this.children = items;
-      }
-    },
-    f: {},
-    s: { textContent: "" }
-  };
-
-  const document = {
-    getElementById: id => elements[id],
-    createElement: () => ({
-      textContent: "",
-      children: [],
-      append(child) {
-        this.children.push(child);
-      }
-    }),
-    addEventListener() { },
-    visibilityState: "hidden"
-  };
-
-  const context = {
-    location: {
-      hash: new URL(url).hash,
-      pathname: new URL(url).pathname,
-      href: url
-    },
-    history: { replaceState() { } },
-    TextEncoder,
-    URL,
-    Uint8Array,
-    Uint32Array,
-    DataView,
-    crypto: {
-      getRandomValues: bytes => bytes.fill(1)
-    },
-    document,
-    fetch: async () => {
-      const response = responses.shift();
-      if (!response) throw new Error("No test response available");
-      return response;
-    },
-    setTimeout,
-    setInterval: () => 1,
-    clearInterval() { }
-  };
-
-  vm.runInNewContext(`${script}; globalThis.testLoad = load;`, context);
-
-  // Allow the initial automatic load to finish.
-  await new Promise(resolve => setImmediate(resolve));
-
-  return { context, elements };
-}
-
-test("Phone drop refresh displays newly added files exactly once", { skip: !lan }, async () => {
-  const d = fs.mkdtempSync(os.tmpdir() + "/pd");
-  const url = await pd.start({ dir: d, shelf: () => [], onFile() { } });
-
+test("the page uploads with XHR so progress events arrive, and Cancel aborts the send", { skip: !lan }, async () => {
+  const d = fs.mkdtempSync(os.tmpdir() + "/pdp");
+  const url = await pd.start({ dir: d + "/up", shelf: () => [], onFile() { } });
   try {
-    const responses = [
-      { ok: true, json: async () => [{ id: "1", name: "first.txt" }] },
-      {
-        ok: true, json: async () => [
-          { id: "1", name: "first.txt" },
-          { id: "2", name: "second.txt" }
-        ]
-      }
-    ];
+    const [code, html] = await plain(url);
+    assert.strictEqual(code, 200);
+    assert.match(html, /new XMLHttpRequest\(\)/, "uploads must use XHR to report progress");
+    assert.match(html, /if\(current\)current\.abort/, "a Cancel button must abort the current upload");
 
-    const { context, elements } = await createPhoneDropBrowser(url, responses);
+    // run the page's own script against a fake DOM and a fake XHR, then drive progress and Cancel
+    const open = html.indexOf(">", html.indexOf("<script")) + 1;
+    const script = html.slice(open, html.indexOf("</script", open));
+    const cancel = /<button id="c"[^>]*onclick="([^"]*)"/.exec(html)[1];
+    const u = new URL(url), els = {};
+    const el = () => ({ textContent: "", hidden: false, value: 0, children: [], append(...c) { this.children.push(...c); }, replaceChildren(...c) { this.children = c; } });
+    class FakeXHR {
+      constructor() { this.upload = {}; this.headers = {}; this.aborted = false; FakeXHR.last = this; }
+      open(method, target) { this.method = method; this.url = String(target); }
+      setRequestHeader(k, v) { this.headers[k] = v; }
+      send(body) { this.sent = body; }
+      abort() { this.aborted = true; this.onabort(); }
+    }
+    const context = {
+      location: { hash: u.hash, pathname: u.pathname, href: url }, history: { replaceState() { } }, TextEncoder, URL, Uint8Array, Uint32Array, DataView,
+      crypto: { getRandomValues: b => b.fill(1) }, fetch: () => new Promise(() => { }), XMLHttpRequest: FakeXHR, setTimeout, setInterval() {},
+      document: { getElementById: id => els[id] || (els[id] = el()), createElement: () => el(), addEventListener() {}, visibilityState: "hidden" }
+    };
+    vm.createContext(context);
+    vm.runInContext(script, context);
 
-    await context.testLoad();
+    const file = { name: "movie.mp4" };
+    const done = els.f.onchange({ target: { files: [file], value: "picked" } });
+    const xhr = FakeXHR.last;
+    assert.strictEqual(xhr.method, "POST");
+    assert.match(xhr.url, /\/up\?name=movie\.mp4$/);
+    assert.strictEqual(xhr.sent, file);
+    assert.ok(xhr.headers["X-Islet-Proof"], "the upload is signed");
 
-    const names = elements.files.children.map(li => li.children[0].textContent);
+    const bar = els.p.children[0].children[0];
+    xhr.upload.onprogress({ lengthComputable: true, loaded: 256, total: 1024 });
+    assert.strictEqual(bar.value, 0.25, "the progress bar follows the upload");
+    assert.strictEqual(els.s.textContent, "Sending movie.mp4... 25%");
+    assert.strictEqual(els.c.hidden, false, "Cancel is shown during the send");
 
-    assert.deepStrictEqual(names, ["first.txt", "second.txt"]);
-    assert.strictEqual(names.filter(name => name === "second.txt").length, 1);
-  } finally {
-    pd.stop();
-  }
-});
-
-test("Phone drop keeps the previous file list when refresh fails", { skip: !lan }, async () => {
-  const d = fs.mkdtempSync(os.tmpdir() + "/pd");
-  const url = await pd.start({ dir: d, shelf: () => [], onFile() { } });
-
-  try {
-    const responses = [
-      { ok: true, json: async () => [{ id: "1", name: "existing.txt" }] },
-      { ok: false }
-    ];
-
-    const { context, elements } = await createPhoneDropBrowser(url, responses);
-
-    await context.testLoad(true);
-
-    const names = elements.files.children.map(li => li.children[0].textContent);
-
-    assert.deepStrictEqual(names, ["existing.txt"]);
-    assert.strictEqual(
-      elements["refresh-status"].textContent,
-      "Couldn't refresh shelf. Try again."
-    );
-  } finally {
-    pd.stop();
-  }
+    vm.runInContext(cancel, context);
+    assert.ok(xhr.aborted, "Cancel aborts the XHR");
+    await done;
+    assert.strictEqual(els.s.textContent, "Cancelled 1.");
+    assert.strictEqual(els.c.hidden, true, "Cancel is hidden again afterwards");
+    assert.deepStrictEqual(els.p.children, []);
+  } finally { pd.stop(); }
 });

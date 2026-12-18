@@ -38,6 +38,33 @@ test("a bad Codex file stops the install before Claude's file is written", () =>
   });
 });
 
+test("a write that fails part-way leaves settings.json intact", () => {
+  const original = JSON.stringify({ model: "x" }, null, 2);
+  withHome({ ".claude/settings.json": original }, (bridge, read) => {
+    const realWrite = fs.writeFileSync;
+    // simulate a crash after part of the file is written
+    fs.writeFileSync = (file, data, ...rest) => {
+      if (String(file).includes("settings.json")) { realWrite(file, String(data).slice(0, 5), ...rest); throw new Error("simulated power loss"); }
+      return realWrite(file, data, ...rest);
+    };
+    try { assert.throws(() => bridge.install(), /simulated power loss/); }
+    finally { fs.writeFileSync = realWrite; }
+    assert.strictEqual(read(".claude/settings.json"), original);
+  });
+});
+
+test("settings.json stays a symlink and the file it points to is updated", () => {
+  withHome({ ".dotfiles/settings.json": JSON.stringify({ model: "x" }) }, (bridge, read) => {
+    const home = os.homedir();
+    fs.mkdirSync(path.join(home, ".claude"), { recursive: true });
+    fs.symlinkSync(path.join(home, ".dotfiles", "settings.json"), path.join(home, ".claude", "settings.json"));
+    bridge.install();
+    assert.ok(fs.lstatSync(path.join(home, ".claude", "settings.json")).isSymbolicLink());
+    assert.ok(bridge.installed());
+    assert.ok(read(".dotfiles/settings.json").includes("islet-hook.js"));
+  });
+});
+
 test("uninstall leaves an invalid file unchanged", () => {
   withHome({ ".claude/settings.json": "{invalid" }, (bridge, read) => {
     assert.throws(() => bridge.uninstall());
@@ -118,5 +145,16 @@ test("current hooks and unreadable files are left alone by the timeout fix", () 
     const before = read(".codex/hooks.json");
     assert.deepStrictEqual(bridge.fixPermissionTimeouts(), []);
     assert.strictEqual(read(".codex/hooks.json"), before);
+  });
+});
+
+test("new and existing Islet shell hooks include PowerShell without widening other hooks (#308)", () => {
+  withHome({},(bridge,read)=>{bridge.install();assert.ok(JSON.parse(read(".claude/settings.json")).hooks.PreToolUse.some(g=>g.matcher==="Bash|PowerShell"));});
+  const old={hooks:{PreToolUse:[{matcher:"Bash",hooks:[{type:"command",command:"node islet-hook.js PreToolUse"},{type:"command",command:"echo other"}]}]}};
+  withHome({".claude/settings.json":JSON.stringify(old)},(bridge,read)=>{
+    bridge.fixShellMatchers(); const groups=JSON.parse(read(".claude/settings.json")).hooks.PreToolUse;
+    assert.ok(groups.find(g=>g.matcher==="Bash").hooks.every(h=>h.command==="echo other"));
+    assert.ok(groups.find(g=>g.matcher==="Bash|PowerShell").hooks.every(h=>h.command.includes("islet-hook.js")));
+    const once=read(".claude/settings.json");bridge.fixShellMatchers();assert.strictEqual(read(".claude/settings.json"),once);
   });
 });

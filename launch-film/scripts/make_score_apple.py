@@ -163,9 +163,13 @@ place(foley, C["allow"], click(), 1.3)
 place(foley, C["allow"] + 0.02, ding(89, 0.6), 0.5)
 place(foley, C["toast"] + 0.12, ding(84, 0.8), 0.45)
 place(foley, C["toast"] + 0.26, ding(91, 0.6), 0.32)
+# the pet: a whoosh into the pill and a small chirp on each mood
+place(foley, C["pet"] - 0.05, whoosh(0.42), 0.6)
+for k, m in enumerate((88, 91, 93, 84)):
+    place(foley, C["pet"] + k + 0.06, ding(m, 0.45), 0.3)
 
 # burst: a hit and a chord stab on every cut
-for k in range(8):
+for k in range(16):
     at = C["burst"] + k * 0.5
     i = k // 4 % 4
     place(drums, at, kick(), 1.0)

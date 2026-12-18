@@ -180,6 +180,18 @@ function restoreBanners(saved) {
   return left;
 }
 
+// only these two settings decide whether Windows banners are switched off
+function bannerSettingsChanged(before, after) {
+  return !!before.notifications !== !!after.notifications || !!before.hideWindowsBanners !== !!after.hideWindowsBanners;
+}
+// the config watcher's rule: touch the registry when a banner setting moved, or when an
+// earlier hide or restore failed and is still owed (a retry must not wait for an unrelated change)
+function bannerSyncNeeded(before, after, retryPending) {
+  return !!retryPending || bannerSettingsChanged(before, after);
+}
+
 module.exports.hideBanners = hideBanners;
 module.exports.restoreBanners = restoreBanners;
 module.exports.saveJournal = saveJournal;
+module.exports.bannerSettingsChanged = bannerSettingsChanged;
+module.exports.bannerSyncNeeded = bannerSyncNeeded;

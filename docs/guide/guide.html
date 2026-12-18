@@ -75,11 +75,11 @@ pre.t { padding: 3mm 4mm; margin: 1.5mm 0 1.5mm; font-size: 8pt; }
   <p style="color:#6e6e73">Music, Claude Code and Codex activity, notifications, battery and more,<br>in one small black pill at the top of your screen.</p>
   <div class="meta">
     <div><small>MADE BY</small><b>Gopinath</b></div>
-    <div><small>VERSION</small><b>2.6.15</b></div>
+    <div><small>VERSION</small><b>2.6.20</b></div>
     <div><small>PLATFORM</small><b>Windows 10 / 11</b></div>
     <div><small>BUILT WITH</small><b>Electron 45</b></div>
   </div>
-  <div class="foot"><span>© 2026 Gopinath. All rights reserved.</span><span>Updated 28 Nov 2026 · islet.loopfound.in · github.com/goprocker/Islet</span></div>
+  <div class="foot"><span>© 2026 Gopinath. All rights reserved.</span><span>Updated 13 Dec 2026 · islet.loopfound.in · github.com/goprocker/Islet</span></div>
 </section>
 
 <section class="page">
@@ -97,7 +97,7 @@ pre.t { padding: 3mm 4mm; margin: 1.5mm 0 1.5mm; font-size: 8pt; }
   </div>
   <div class="stats">
     <div><b>8</b><small>data sources</small></div><div><b>20</b><small>settings</small></div>
-    <div><b>13</b><small>notch states</small></div><div><b>415</b><small>passing tests</small></div>
+    <div><b>13</b><small>notch states</small></div><div><b>501</b><small>passing tests</small></div>
   </div>
   <div class="foot"><span>Islet · Project Guide</span><span>© 2026 Gopinath. All rights reserved.</span><span class="n"></span></div>
 </section>
@@ -110,7 +110,7 @@ pre.t { padding: 3mm 4mm; margin: 1.5mm 0 1.5mm; font-size: 8pt; }
     <div class="card"><h3>One glance</h3>See what is playing, what your AI coding agent is doing, and new messages without switching windows.</div>
     <div class="card"><h3>Act in place</h3>Skip songs, seek, change volume, and Allow or Deny Claude Code permission requests from the notch.</div>
     <div class="card"><h3>Out of the way</h3>Click-through except over the notch, hides in fullscreen apps, and goes to a single dot when idle.</div>
-    <div class="card"><h3>Local and light</h3>No account, no cloud, no tracking, and no unsigned helper exe. Runs from source with Smart App Control on.</div>
+    <div class="card"><h3>Local and light</h3>No account or cloud storage, and no unsigned helper exe. Limited lifecycle diagnostics go to PostHog; user content stays local. Runs from source with Smart App Control on.</div>
   </div>
   <h2>The real thing</h2>
   <div class="wide"><img src="../tools/open.png"></div>
@@ -226,7 +226,7 @@ pre.t { padding: 3mm 4mm; margin: 1.5mm 0 1.5mm; font-size: 8pt; }
     <tr><td>Registry</td><td>HKCU Notifications\Settings</td><td>Turning Windows' banners off and back on</td></tr>
     <tr><td>Network</td><td>fetch()</td><td>lrclib.net, Open-Meteo, your ICS link, optional Spotify Web API</td></tr>
     <tr><td>Agent hooks</td><td>HTTP server on 127.0.0.1:47321</td><td>Claude Code and Codex hooks post events</td></tr>
-    <tr><td>Tests</td><td>node --test</td><td>68 files, 449 tests</td></tr>
+    <tr><td>Tests</td><td>node --test</td><td>70 files, 501 tests</td></tr>
     <tr><td>Packaging</td><td>electron-builder 26 (NSIS)</td><td>Assisted per-machine installer</td></tr></table>
   <div class="foot"><span>Islet · Project Guide</span><span>© 2026 Gopinath. All rights reserved.</span><span class="n"></span></div>
 </section>
@@ -389,7 +389,7 @@ npm start</pre>
   <p style="margin-top:3mm;font-size:9pt;color:#6e6e73">If config.json can't be read (for example during a hand edit), Islet keeps the current settings and leaves the file as it is.</p>
   <div class="kick">SECTION 12</div>
   <h1>Build, test, debug</h1>
-  <pre>npm test        # node --test test/*.test.js  (68 files, 449 tests)
+  <pre>npm test        # node --test test/*.test.js  (70 files, 501 tests)
 npm run dist    # NSIS installer, run from PowerShell
 
 # inspect the notch with Chrome DevTools
@@ -440,7 +440,7 @@ node_modules\electron\dist\electron.exe . --remote-debugging-port=9333</pre>
     <li><b>Settings</b>: typing during an autosave is kept, and a change made before the settings load no longer saves an empty form.</li>
     <li><b>Shelf and downloads</b>: a damaged shelf.json no longer causes a startup error and is kept as shelf.json.invalid; downloads finishing together each announce their own file.</li>
     <li><b>Agents</b>: emoji and other non-English text in prompts, folders and session names stay intact.</li>
-    <li><b>Tests</b>: from 8 files and 43 tests to 68 files, 449 tests today.</li>
+    <li><b>Tests</b>: from 8 files and 43 tests to 70 files, 501 tests today.</li>
     <li><b>Added 1 Nov 2026</b>: Electron 45, config checks on load, hook and listener verification, Node 22+ from source</li>
     <li>Launch page: islet.loopfound.in (source in landing/)</li></ul>
   <h2>Also since the first guide</h2>
@@ -593,7 +593,7 @@ node_modules\electron\dist\electron.exe . --remote-debugging-port=9333</pre>
     <li><b>Clipboard decoding</b>: JWT (with expiry), JSON, Unix timestamps, ISO dates, Base64 and URL encoding.</li>
     <li><b>GitHub notifications</b> pop out of the notch through the <code>gh</code> CLI's own sign-in; silent without <code>gh</code>, and <code>"githubNotify": false</code> turns them off.</li>
     <li><b>Focus</b>: a thin progress bar under the pill during a Pomodoro round; build and GitHub pop-ups wait, an agent that needs you still peeks.</li>
-    <li><b>Search and dock</b>: Alt+Space jumps to any tool and copies saved snippets; hovering a dock icon shows its name; with nothing playing, the accent comes from the wallpaper.</li>
+    <li><b>Search and dock</b>: Ctrl+Alt+Space (Alt+Space up to 2.6.15) jumps to any tool and copies saved snippets; hovering a dock icon shows its name; with nothing playing, the accent comes from the wallpaper.</li>
     <li><b>Motion</b>: spring easing on open and close, panels cross-fade, a springy press on dock buttons. Reduced motion turns it all off.</li>
   </ul>
   <h2>Worth knowing</h2>
@@ -657,6 +657,57 @@ node_modules\electron\dist\electron.exe . --remote-debugging-port=9333</pre>
     <li><b>Installer wording</b>: assisted per-machine, as <code>package.json</code> configures it (<code>oneClick: false</code>, <code>perMachine: true</code>).</li>
     <li><b>Docs</b>: <code>docs/making-a-pet.md</code> explains the pet format and how a built-in pet is wired in.</li>
     <li><b>Tests</b>: 411 → 455.</li>
+  </ul>
+  <div class="foot"><span>Islet · Project Guide</span><span>© 2026 Gopinath. All rights reserved.</span><span class="n"></span></div>
+</section>
+
+<section class="page">
+  <div class="kick">SECTION 14 · 2.6.16</div>
+  <h1>What's new in 2.6.16</h1>
+  <div class="lead">Search gets a new shortcut, private copies stay private, and a round of fixes.</div>
+  <h2>Search and settings</h2>
+  <ul>
+    <li><b>Search moves to Ctrl+Alt+Space</b>, for new and existing users, so Alt+Space goes back to Windows. Close matches later in a name are now found.</li>
+    <li><b>Settings</b> has separate switches for GitHub notifications and live activities, applied without a restart. Text saves as you type and before the window closes.</li>
+  </ul>
+  <h2>Clipboard, shelf and notes</h2>
+  <ul>
+    <li><b>Private copies</b> marked by password managers stay out of clipboard history. Each row has a Pin / Unpin button you can reach by keyboard.</li>
+    <li><b>Shelf</b> holds the newest 12 items and says when older ones are removed; the files stay on disk. Items on a disconnected drive are kept. ZIP includes hidden files and removes a half-made zip after an error.</li>
+    <li><b>Notes</b> are saved as you type and before closing.</li>
+  </ul>
+  <h2>Calendar, weather and Phone drop</h2>
+  <ul>
+    <li><b>Join links</b> stay for 10 minutes after a meeting starts, and calendar errors show in Settings. Weather tooltips show wind units and say when a forecast is cached or stale.</li>
+    <li><b>Phone drop</b> prefers real Wi-Fi or Ethernet over virtual adapters, survives a reload of the same tab, and leaves shelf folders out.</li>
+  </ul>
+  <h2>Coding and safety</h2>
+  <ul>
+    <li><b>Dev, Ports</b> asks for a second click before ending a process, with Cancel.</li>
+    <li><b>Agents</b>: Claude Code's PowerShell activity shows too, and the build and test badge counts Node's spec reporter results.</li>
+    <li><b>Do Not Disturb</b> hides Islet's information pop-ups; low-battery warnings and permission cards still show.</li>
+    <li><b>Spotify</b> sign-in tokens are stored encrypted, and a revoked sign-in asks you to connect again.</li>
+  </ul>
+  <div class="foot"><span>Islet · Project Guide</span><span>© 2026 Gopinath. All rights reserved.</span><span class="n"></span></div>
+</section>
+
+<section class="page">
+  <div class="kick">SECTION 14 · 2.6.20</div>
+  <h1>What's new in 2.6.20</h1>
+  <div class="lead">Phone drop gets progress and cancel, low-battery alerts come earlier, and the desktop logs can go to PostHog.</div>
+  <h2>Phone drop and battery</h2>
+  <ul>
+    <li><b>Phone drop</b> shows upload progress and lets you cancel a transfer. A cancelled or failed upload is cleaned up once Windows releases the file.</li>
+    <li><b>Low battery</b> warns at 20%, 10% and 5%.</li>
+  </ul>
+  <h2>Settings and fixes</h2>
+  <ul>
+    <li><b>Saving other settings</b> no longer re-applies the Windows notification-banner settings. A failed banner sync can still be retried.</li>
+  </ul>
+  <h2>Diagnostics and build</h2>
+  <ul>
+    <li><b>Desktop logs</b>: startup, shutdown and update-download records can be exported to PostHog in the EU. They include app and runtime versions and the environment, but never clipboard text, notification contents, file paths, tokens or agent activity. The privacy notice describes this.</li>
+    <li><b>Electron 45.6.1</b>, and the build-time <code>glob</code> is replaced with a patched version. Building from source needs Node 22.12 or newer.</li>
   </ul>
   <div class="foot"><span>Islet · Project Guide</span><span>© 2026 Gopinath. All rights reserved.</span><span class="n"></span></div>
 </section>
@@ -840,7 +891,7 @@ if (gen === generation &amp;&amp; text !== null) onEvent(nextEvent(text));</pre>
   <h2>Security</h2>
   <div class="qa"><div><b>What's the security model?</b><p>Page isolated from Node, fixed bridge API, server on loopback only, every external input validated, outside text set with <code>textContent</code>, and link schemes allowlisted.</p></div><div><b>What's the weakest point?</b><p>The hook and listener use mutual HMAC proof keyed by <code>~/.islet-hook-token</code>. Other callers cannot forge messages without that secret; a process running as the same Windows user can read it and impersonate a hook.</p></div><div><b>Could a malicious notification attack the app?</b><p>Its text is only ever shown as text. Clicking it opens a URL only if the scheme is on the allowlist; otherwise it opens the sending app.</p></div></div>
   <h2>Testing and process</h2>
-  <div class="qa"><div><b>How is it tested?</b><p>449 tests in 68 files using Node's built-in <code>node --test</code>, with no extra dependencies. Mostly logic: calendar rules, time zones, lyrics, hook install, and races. Fakes replace the network and <code>http.createServer</code>.</p></div><div><b>How do you test time zones?</b><p>The calendar tests run with the host set to different zones, such as Asia/Kolkata and UTC, including daylight-saving changes.</p></div><div><b>What isn't tested?</b><p>The real screen and mouse, and the PowerShell helpers. I check those by hand, and through Chrome DevTools using <code>--remote-debugging-port=9333</code>.</p></div><div><b>Did you use AI to build this?</b><p>Answer truthfully. A strong answer says what you decided, how you checked the result, and which bugs you found. This guide is there so you can back that up.</p></div></div>
+  <div class="qa"><div><b>How is it tested?</b><p>501 tests in 70 files using Node's built-in <code>node --test</code>, with no extra dependencies. Mostly logic: calendar rules, time zones, lyrics, hook install, and races. Fakes replace the network and <code>http.createServer</code>.</p></div><div><b>How do you test time zones?</b><p>The calendar tests run with the host set to different zones, such as Asia/Kolkata and UTC, including daylight-saving changes.</p></div><div><b>What isn't tested?</b><p>The real screen and mouse, and the PowerShell helpers. I check those by hand, and through Chrome DevTools using <code>--remote-debugging-port=9333</code>.</p></div><div><b>Did you use AI to build this?</b><p>Answer truthfully. A strong answer says what you decided, how you checked the result, and which bugs you found. This guide is there so you can back that up.</p></div></div>
   <div class="foot"><span>Islet · Project Guide</span><span>© 2026 Gopinath. All rights reserved.</span><span class="n"></span></div>
 </section>
 

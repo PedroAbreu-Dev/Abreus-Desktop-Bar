@@ -18,7 +18,7 @@ function setup(displays, primary, size = "normal") {
     screen: { getAllDisplays: () => displays(), getPrimaryDisplay: () => primary(), on: (ev, fn) => { handlers[ev] = fn; } },
     win: { setBounds: b => bounds.push(b), webContents: { setZoomFactor: z => zoom.push(z) } },
   };
-  vm.runInNewContext(between("function targetDisplay()", "function createWindow()") + between('screen.on("display-added"', "globalShortcut.register"), context);
+  vm.runInNewContext(between("function targetDisplay()", "function createWindow()") + between('screen.on("display-added"', 'registerHotkey("Control+Alt+N"'), context);
   return { fire: () => handlers["display-metrics-changed"](), last: () => bounds.at(-1), zoom: () => zoom.at(-1) };
 }
 const display = (id, x, width) => ({ id, bounds: { x, y: 0, width, height: 1080 } });
@@ -48,4 +48,10 @@ test("unplugging the chosen monitor moves the notch to the primary", () => {
   list = [display(1, 0, 1920)];
   t.fire();
   assert.strictEqual(t.last().x, (1920 - 672) / 2);
+});
+
+test("top taskbar work area moves the notch down while retaining monitor centering (#333)", () => {
+  let top=48;const d=()=>({...display(2,1920,1920),workArea:{x:1920,y:top,width:1920,height:1032}});
+  const t=setup(()=>[d()],d);t.fire();assert.strictEqual(t.last().y,48);assert.strictEqual(t.last().x,1920+(1920-672)/2);
+  top=0;t.fire();assert.strictEqual(t.last().y,0);
 });

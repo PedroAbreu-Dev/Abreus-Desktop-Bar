@@ -18,7 +18,7 @@ A Dynamic-Island-style pill at the top of your screen for **music**, **Claude Co
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square"></a>
 <img alt="Windows 10 / 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=flat-square&logo=windows11&logoColor=white">
 <img alt="Electron 45" src="https://img.shields.io/badge/Electron-45-47848f?style=flat-square&logo=electron&logoColor=white">
-<img alt="449 tests passing" src="https://img.shields.io/badge/tests-449%20passing-34c759?style=flat-square">
+<img alt="501 tests passing" src="https://img.shields.io/badge/tests-501%20passing-34c759?style=flat-square">
 
 <sub>Featured on <a href="https://makerroster.com/products/islet">MakerRoster</a> · <a href="https://www.sideprojectors.com/project/115638/islet-dynamic-island-for-windows">SideProjectors</a></sub>
 
@@ -39,7 +39,7 @@ A Dynamic-Island-style pill at the top of your screen for **music**, **Claude Co
     <td align="center"><img src="docs/album.png" alt="Enlarged album art over a blurred backdrop" width="340"><br><sub><b>Album view</b><br>with timed lyrics</sub></td>
   </tr>
   <tr>
-    <td align="center" colspan="2"><img src="docs/search.png" alt="Alt+Space search showing the Wi-Fi settings and Wi-Fi switch results" width="440"><br><sub><b>Search</b> · Alt+Space</sub></td>
+    <td align="center" colspan="2"><img src="docs/search.png" alt="Ctrl+Alt+Space search showing the Wi-Fi settings and Wi-Fi switch results" width="440"><br><sub><b>Search</b> · Ctrl+Alt+Space</sub></td>
     <td align="center"><img src="docs/hud.png" alt="Volume HUD: a speaker icon, Volume 62% and a level bar" width="340"><br><sub><b>Volume HUD</b><br>brightness and mic too</sub></td>
   </tr>
 </table>
@@ -48,7 +48,7 @@ A Dynamic-Island-style pill at the top of your screen for **music**, **Claude Co
 
 <table>
   <tr>
-    <td align="center"><kbd>Alt</kbd> + <kbd>Space</kbd><br><sub>Search</sub></td>
+    <td align="center"><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Space</kbd><br><sub>Search</sub></td>
     <td align="center"><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd><br><sub>Pill / open / hidden</sub></td>
     <td align="center"><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>M</kbd><br><sub>Next monitor</sub></td>
     <td align="center"><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd><br><sub>Like on Spotify</sub></td>
@@ -72,24 +72,26 @@ The open notch, left to right: **agent sessions** → **music** → **time and b
 
 | | |
 |---|---|
+| 🤖 **2.6: plan limits and Clawd** | The AI coding panel shows your Claude and Codex plan limits as percentage rings, one card per tool. A floating glossy pill with Clawd stage scenes, a **Lid awake** quick tile to keep running with the lid closed, and low-battery warnings at 20%, 10% and 5%. |
 | 🎨 **2.5: control and style** | Theme Studio (6 themes, 3 pill shapes, motion presets, shareable `islet-theme:` codes), per-app volume, a screen-recording timer with OBS controls, notification actions (Open, Snooze, Dismiss, Reply), Focus Mode 2.0, a tabbed Dev panel (git, ports, snippets) and Clipboard Actions. The AI coding panel shows how full each Claude session's context window is. |
 | ⚡ **2.4: live activities** | GitHub Actions runs, PR checks and deploys in the pill (needs a signed-in `gh` CLI), Bluetooth connect pop-ups with battery level, smart shelf actions (resize, convert, compress, ZIP) and a much lighter idle notch. |
 | 🐾 **2.3: bring your own pet** | Load any pet in the Codex Pets format. The pet talks in the closed pill, codes along with your agent, asks when it needs you and plants a flower after focus sessions. |
 | 📱 **2.2: dock and Phone drop** | A dock with Phone drop, Links, World clock, Clipboard, Notes, Timer, Shelf, System and AI coding. Scan a QR code to move files between phone and PC over Wi-Fi. |
-| 🔎 **Search** | `Alt+Space` finds apps, files, folders, Wi-Fi and Bluetooth switches, settings, clipboard items and notes. |
+| 🔎 **Search** | `Ctrl+Alt+Space` finds apps, files, folders, Wi-Fi and Bluetooth switches, settings, clipboard items and notes. |
 | 🍅 **Focus tools** | Pomodoro and stopwatch from the tray. Do Not Disturb turns on by itself during focus. |
 | 🔊 **Volume, brightness and mic HUD** | Level bars and clean icons in the notch; a muted mic gets its own red toast. |
 | 🌌 **Black hole charger animation** | Interstellar-style, when the charger goes in or out. Cinematic, Subtle or off. |
 | 🔄 **2.1: installer and auto-update** | A proper installer, a welcome screen that asks before changing anything, authenticated agent hooks and updates from GitHub Releases. |
 
 <details>
-<summary><b>2.3.2 fixes</b></summary>
+<summary><b>Recent fixes and polish</b></summary>
 
-- Phone drop download links keep pointing at the file you picked, even if the shelf changes (a removed file now returns 404).
-- A phone upload that is cut off no longer leaves a half-written file on the PC.
-- The phone page reports network failures per file, carries on with the rest and lets you retry.
-- Importing a pet from a `.zip` works again.
-- The downloads page no longer overlaps its header on phones.
+- Calendar Join links stay available for ten minutes after a meeting starts. Calendar failures are shown in Settings. Weather tooltips label wind speed (mph with Fahrenheit, km/h with Celsius), and identify cached or stale forecasts.
+- Clipboard history honours password-manager privacy markers. Each row has a keyboard-accessible Pin/Unpin button; its pressed state is exposed to assistive technology.
+- The shelf holds the newest 12 items and reports when older entries are removed; the original files stay on disk. Entries on disconnected drives remain until the drive returns. ZIP actions include hidden files and folders and remove incomplete output on errors or timeout.
+- Search now uses Ctrl+Alt+Space for existing and new users, leaving Alt+Space available to Windows. Settings includes separate GitHub notification and live-activity switches; each applies without a restart. Text edits save while typing and flush before Settings closes.
+- Notes are saved as you type and flushed before closing. Dev > Ports asks for a second click before ending a process tree, with a Cancel button. Do Not Disturb suppresses informational Islet pop-ups; low-battery warnings and permission cards stay available. A revoked Spotify refresh token clears the session and asks you to reconnect. Agent hooks include Claude Code PowerShell activity.
+- Phone drop prefers physical Wi-Fi/Ethernet over known virtual adapters, with a virtual-only fallback. A reload in the same tab keeps its session key in sessionStorage; if tab storage is unavailable, rescan the QR code. The key remains out of HTTP requests.
 
 </details>
 
@@ -134,7 +136,7 @@ The open notch, left to right: **agent sessions** → **music** → **time and b
 ### 🔋 Battery and system
 - 🌌 Black hole animation when the charger goes in or out
 - A green edge glow and a light streak along the bottom while charging
-- A one-time low-battery warning
+- Low-battery warnings at 20%, 10% and 5%
 - Mic, camera and screen-capture dots
 - Hides behind fullscreen apps
 
@@ -154,7 +156,7 @@ The open notch, left to right: **agent sessions** → **music** → **time and b
 <td valign="top">
 
 ### 🧰 Tools
-- **Search** (`Alt+Space`): apps, files, Wi-Fi and Bluetooth, clipboard, notes
+- **Search** (`Ctrl+Alt+Space`): apps, files, Wi-Fi and Bluetooth, clipboard, notes
 - Clipboard history: 20 texts with pins and search
 - Quick notes, saved as you type
 - File shelf: drop files in, drag them out
@@ -177,7 +179,7 @@ The dock row opens a tall view with every tool, each in its own panel:
 | 📋 **Clipboard** · 📝 **Notes** · 🗂️ **Shelf** | History with pins, quick notes, drag files in and out |
 | ⏱️ **Timer** | Timer, Pomodoro, stopwatch, Focus Mode |
 | 💻 **Dev** | Git status, listening ports, snippets and clipboard decoding |
-| 📊 **System** · 🤖 **AI coding** | Live PC stats; your agent sessions with each Claude session's context use |
+| 📊 **System** · 🤖 **AI coding** | Live PC stats; your agent sessions, context use and Claude / Codex plan limits |
 
 The **pet** reacts to your PC. The first matching mood wins:
 
@@ -230,7 +232,7 @@ On first run, a welcome screen asks about **Start with Windows**, notifications 
 | Action | How |
 |---|---|
 | Open / close | Hover the notch / move away or click elsewhere |
-| Search | `Alt+Space`, then type; arrow keys move, Enter opens, Esc closes |
+| Search | `Ctrl+Alt+Space`, then type; arrow keys move, Enter opens, Esc closes |
 | Cycle pill → open → hidden | `Ctrl+Alt+N` |
 | Next monitor | `Ctrl+Alt+M`, or tray → **Show on screen** |
 | Volume / seek | Scroll over the music side / click the progress bar |
@@ -298,7 +300,7 @@ Stored in `%APPDATA%\islet\config.json` and edited from the settings window. Han
 | `clipboardHistory` | `true` | Keep the last 20 copied texts (pinned ones are saved) |
 | `volumeHud` | `true` | Show volume, brightness and microphone mute changes in the notch |
 | `focusDnd` | `true` | Turn on Do Not Disturb during Pomodoro focus |
-| `universalSearch` | `true` | Alt+Space search; turn off to free the hotkey |
+| `universalSearch` | `true` | Ctrl+Alt+Space search; turn off to free the hotkey |
 | `displayId` | `null` | Screen to show on (set by `Ctrl+Alt+M` or the tray) |
 | `spotifyClientId` | `""` | Optional Spotify Web API (Premium only) |
 
@@ -314,7 +316,7 @@ src/main.js ── window, tray, hotkeys, powerMonitor, config, IPC
  ├─ system.ps1            mic / camera / screen use, fullscreen detection
  ├─ volume-hud.ps1        volume, mute, microphone mute and brightness changes
  ├─ radios.ps1            Wi-Fi and Bluetooth on / off (Windows radio API)
- ├─ search.js             Alt+Space matching, app / file index, commands
+ ├─ search.js             Ctrl+Alt+Space matching, app / file index, commands
  ├─ pomodoro.js  clip-history.js  notes.js  volume-hud.js
  ├─ notifications.js      reads wpndatabase.db (node:sqlite, read-only); toggles banners
  ├─ icons.js              real app logos (Store manifests, shortcuts, exe icons)
@@ -339,7 +341,7 @@ src/main.js ── window, tray, hotkeys, powerMonitor, config, IPC
 ### 🛠️ Develop
 
 ```powershell
-npm test     # 66 test files, node --test
+npm test     # 70 test files, node --test
 node_modules\electron\dist\electron.exe . --remote-debugging-port=9333   # then chrome://inspect
 ```
 

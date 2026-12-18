@@ -64,6 +64,12 @@ test("decode: JWT, JSON, timestamps, base64, URL encoding", () => {
   assert.equal(dev.decode(""), null);
 });
 
+test("decode: JSON keeps every number's exact text", () => {
+  const out = dev.decode('{"id":9007199254740993,"big":1e400}').text;
+  assert.match(out, /"id": 9007199254740993/);
+  assert.match(out, /"big": 1e400/);
+});
+
 test("snippets: defaults, save, and junk filtered", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "islet-snip-"));
   assert.deepEqual(dev.loadSnippets(dir), dev.DEFAULT_SNIPPETS);
@@ -117,6 +123,32 @@ test("snippets: a failed save throws and leaves the stored list as it was (#256)
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test("Clean install snippet runs in Windows PowerShell 5.1 (#345)", () => {
+  const clean = dev.DEFAULT_SNIPPETS.find(s => s.name.startsWith("Clean install"));
+  assert.ok(clean, "the Clean install default exists");
+  assert.ok(!clean.text.includes("&&"), `Clean install must not use && (PowerShell 5.1 parse error): ${clean.text}`);
+  assert.ok(!/\brm -rf\b/.test(clean.text), `Clean install must not use rm -rf: ${clean.text}`);
+  assert.match(clean.text, /Remove-Item -Recurse -Force node_modules; npm ci/);
+  const cmd = dev.DEFAULT_SNIPPETS.find(s => s.name === "Clean install (cmd.exe)");
+  assert.ok(cmd, "a cmd.exe Clean install default exists");
+  assert.ok(!cmd.text.includes("&&") && !/\brm -rf\b/.test(cmd.text), `cmd.exe line must not use POSIX syntax: ${cmd.text}`);
+  assert.match(cmd.text, /rmdir \/s \/q node_modules & npm ci/);
+});
+
+test("a snippets.json saved with the old POSIX Clean install is upgraded on load (#345)", () => {
+  const dir = path.join(os.tmpdir(), "islet-snip-upgrade-" + process.pid);
+  fs.mkdirSync(dir, { recursive: true });
+  try {
+    fs.writeFileSync(path.join(dir, "snippets.json"), JSON.stringify([
+      { name: "Mine", text: "echo hi" },
+      { name: "Clean install", text: "rm -rf node_modules && npm ci" },
+    ]));
+    const names = dev.loadSnippets(dir).map(s => s.name);
+    assert.deepEqual(names, ["Mine", "Clean install (PowerShell)", "Clean install (cmd.exe)"]);
+    assert.ok(!dev.loadSnippets(dir).some(s => s.text.includes("&&")), "no POSIX Clean install text is left");
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("snippets: a save into a missing folder throws instead of pretending (#256)", () => {
   const dir = path.join(os.tmpdir(), "islet-snip-missing-" + process.pid, "nope");
   assert.throws(() => dev.saveSnippets(dir, [{ name: "x", text: "y" }]));
@@ -130,4 +162,16 @@ test("github: newer activity on a known thread alerts once (#194)", () => {
   assert.equal(gh.fresh(n("2026-11-11T10:00:00Z", "review_requested"), seen).length, 1);
   assert.equal(gh.fresh(n("2026-11-09T10:00:00Z", "mention"), seen).length, 0);
   assert.equal(seen.get("t1"), Date.parse("2026-11-11T10:00:00Z"));
+});
+
+test("Stop requires confirmation and Cancel disarms it (#344)", async () => {
+  const fs=require("fs"),path=require("path"),vm=require("vm"),source=fs.readFileSync(path.join(__dirname,"../renderer/notch.js"),"utf8"),calls=[];
+  const nodes={tabPortsN:{},portsList:{replaceChildren(...x){this.children=x;}}};
+  const el=(tag,props={},...kids)=>({...props,kids});
+  const context={$:id=>nodes[id],el,toast(){},window:{bridge:{devPorts:async()=>[{port:3000,pid:77,name:"node.exe"}],devKill:async pid=>{calls.push(pid);return true;}}}};
+  vm.runInNewContext(source.slice(source.indexOf("async function drawPorts()"),source.indexOf('$("portsRefresh").onclick')),context);
+  await context.drawPorts();const row=nodes.portsList.children[0],kill=row.kids[3],cancel=row.kids[4];
+  await kill.onclick();assert.deepStrictEqual(calls,[]);assert.match(kill.textContent,/node.exe.*77.*children/);
+  cancel.onclick();await kill.onclick();assert.deepStrictEqual(calls,[]);
+  await kill.onclick();assert.deepStrictEqual(calls,[77]);
 });

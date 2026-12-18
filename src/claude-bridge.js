@@ -197,6 +197,21 @@ function hasHooks(t) {
   try { s = readJson(t.file); } catch { return false; }
   return t.events.every(ev => JSON.stringify(s.hooks?.[ev] || []).includes(MARK));
 }
+// write to a temp file, flush it to disk, then rename it over the old one, so a crash mid-write never leaves the agent's settings truncated
+function writeJsonAtomic(file, obj) {
+  // a dotfiles symlink: write the file it points to, so the link survives
+  let target = file;
+  try { target = fs.realpathSync(file); } catch {}
+  const tmp = target + ".tmp";
+  try {
+    fs.writeFileSync(tmp, JSON.stringify(obj, null, 2));
+    // keep the original's permissions (renaming a new file over it would reset them)
+    try { fs.chmodSync(tmp, fs.statSync(target).mode & 0o7777); } catch {}
+    const fd = fs.openSync(tmp, "r+");
+    try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    fs.renameSync(tmp, target);
+  } catch (e) { try { fs.rmSync(tmp, { force: true }); } catch {} throw e; }
+}
 function installed() { return hasHooks(targets()[0]); }
 // set up by an older Islet: every hook it added then is still there
 function installedBefore() { return hasHooks({ ...targets()[0], events: EVENTS.filter(ev => ev !== "PreToolUse") }); }
@@ -217,12 +232,12 @@ function install() {
     for (const ev of t.events) {
       const list = withoutIslet(s.hooks[ev] || []);
       list.push({
-        ...(ev === "PostToolUse" ? { matcher: "*" } : ev === "PreToolUse" ? { matcher: "Bash" } : {}),
+        ...(ev === "PostToolUse" ? { matcher: "*" } : ev === "PreToolUse" ? { matcher: "Bash|PowerShell" } : {}),
         hooks: [{ type: "command", command: `node "${HOOK}" ${ev}${t.arg}`, timeout: ev === "PermissionRequest" ? PERMISSION_TIMEOUT : 5 }],
       });
       s.hooks[ev] = list;
     }
-    fs.writeFileSync(t.file, JSON.stringify(s, null, 2));
+    writeJsonAtomic(t.file, s);
   }
 }
 // Older Islet versions gave the PermissionRequest hook a 5 s timeout, shorter than the time
@@ -245,11 +260,30 @@ function fixPermissionTimeouts() {
     if (!changed) continue;
     try {
       fs.copyFileSync(t.file, t.file + ".islet-backup");
-      fs.writeFileSync(t.file, JSON.stringify(s, null, 2));
+      writeJsonAtomic(t.file, s);
       fixed.push(t.file);
     } catch (e) { console.warn("hook timeout fix", e.message); }
   }
   return fixed;
+}
+// Migrate only Islet's shell hook. Other hooks sharing its old group keep Bash.
+function fixShellMatchers() {
+  for (const t of targets()) {
+    if (!fs.existsSync(t.file)) continue;
+    try {
+      const s = readJson(t.file); let changed = false;
+      if (!s.hooks?.PreToolUse) continue;
+      s.hooks.PreToolUse = s.hooks.PreToolUse.flatMap(g => {
+        if (g?.matcher !== "Bash" || !Array.isArray(g.hooks)) return [g];
+        const own = g.hooks.filter(h => JSON.stringify(h).includes(MARK));
+        if (!own.length) return [g];
+        changed = true;
+        const other = g.hooks.filter(h => !JSON.stringify(h).includes(MARK));
+        return [...(other.length ? [{ ...g, hooks: other }] : []), { ...g, matcher: "Bash|PowerShell", hooks: own }];
+      });
+      if (changed) { fs.copyFileSync(t.file, t.file + ".islet-backup"); writeJsonAtomic(t.file, s); }
+    } catch (e) { console.warn("hook shell migration", e.message); }
+  }
 }
 function uninstall() {
   for (const { t, s } of targets().map(t => ({ t, s: readJson(t.file) }))) {
@@ -259,8 +293,8 @@ function uninstall() {
       if (!s.hooks[ev].length) delete s.hooks[ev];
     }
     if (!Object.keys(s.hooks).length) delete s.hooks;
-    fs.writeFileSync(t.file, JSON.stringify(s, null, 2));
+    writeJsonAtomic(t.file, s);
   }
 }
 
-module.exports = { start, answer, status, codex, install, uninstall, fixPermissionTimeouts, installed, installedBefore, buildEvent, pickSessions, summarize, ensureToken: hookAuth.ensureToken };
+module.exports = { start, answer, status, codex, install, uninstall, fixPermissionTimeouts, fixShellMatchers, installed, installedBefore, buildEvent, pickSessions, summarize, ensureToken: hookAuth.ensureToken };

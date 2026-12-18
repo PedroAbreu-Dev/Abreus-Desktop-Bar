@@ -7,12 +7,12 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="description" content="What the Islet app and website collect, and what they don't.">
-<link rel="canonical" href="https://islet.loopfound.in/privacy.html">
+<link rel="canonical" href="https://islet.loopfound.in/privacy">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Islet">
 <meta property="og:title" content="Islet Privacy Policy">
 <meta property="og:description" content="What the Islet app and website collect, and what they don't.">
-<meta property="og:url" content="https://islet.loopfound.in/privacy.html">
+<meta property="og:url" content="https://islet.loopfound.in/privacy">
 <meta property="og:image" content="https://islet.loopfound.in/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -28,25 +28,27 @@ h2{margin-top:36px;font-size:22px}
 a{color:inherit}
 </style>
 <link rel="stylesheet" href="chrome.css">
+<script src="/posthog.js"></script>
 </head>
 <body>
 <!-- site:top -->
 <header class="top"><div class="sbar">
   <a class="brand" href="./" aria-label="Islet"><img src="favicon-32.png" alt="" width="22" height="22">Islet</a>
-  <nav aria-label="Site"><a href="features.html">Features</a><a href="changelog.html">Changelog</a><a href="blog/">Blog</a><a href="about.html">About</a><a class="get" href="/Islet-Setup-2.6.15.exe">Get Islet</a></nav>
+  <nav aria-label="Site"><a href="features">Features</a><a href="changelog">Changelog</a><a href="blog/">Blog</a><a href="about">About</a><a class="get" href="/Islet-Setup-2.6.20.exe">Get Islet</a></nav>
 </div></header>
 <!-- /site:top -->
 
 <main>
 <h1>Privacy Policy</h1>
-<p>Last updated: 19 November 2026</p>
+<p>Last updated: 13 December 2026</p>
 <p>This policy covers the Islet app for Windows and this website. Islet is made by Gopinath.</p>
 
 <h2>The Islet app</h2>
-<p>Islet has no account, no analytics and no tracking. Its data stays on your PC, and none of it is sent to us. That includes settings, notifications, agent activity, clipboard history and shelf file paths.</p>
+<p>Islet has no account. Settings, notification contents, agent activity, clipboard history and shelf file paths stay on your PC and are not included in diagnostics.</p>
 <p>Clipboard history is kept in memory only and never written to disk. The agent hook server listens on your PC only (127.0.0.1).</p>
 <p><strong>Phone drop:</strong> when you open it, Islet starts a temporary server on your local network so your phone can send files. The QR secret stays in the browser fragment and every list, upload and download uses a one-time signed proof, so captured HTTP requests cannot reveal or replay that reusable capability. File contents still travel over local HTTP without encryption, so someone else on the same network could see or change a file in transit. Use Phone drop only on a private network you trust, such as your home Wi-Fi, and not on public or shared Wi-Fi. Files go straight from your phone to your PC without passing through any outside server, and the server stops when you close Phone drop or after 10 minutes.</p>
-<p>The installed app checks GitHub for updates and downloads them from there. GitHub receives your IP address when it does, and this check can't be turned off. Otherwise, the app only goes online for these optional features:</p>
+<p><strong>Desktop diagnostics:</strong> Islet sends startup, shutdown and update-download log records to PostHog in the EU, from installed builds and from source runs. Records include the app version, platform, Electron version and whether the app runs from source or as an installed build. They do not include file paths, tokens, clipboard text, notification contents or agent activity. These are diagnostic logs, not unique-user or completed-install counts.</p>
+<p>The installed app checks GitHub for updates and downloads them from there. GitHub receives your IP address when it does, and this check can't be turned off. The app also goes online for these optional features:</p>
 <ul>
 <li><strong>Lyrics:</strong> sends the song title and artist to lrclib.net.</li>
 <li><strong>Weather:</strong> sends the city you enter to Open-Meteo.</li>
@@ -61,10 +63,11 @@ a{color:inherit}
 <p><strong>Hosting:</strong> the site runs on Vercel, which processes visitors' IP addresses to deliver the site and limit abuse.</p>
 <p><strong>Fonts:</strong> pages may load fonts from Google Fonts, which receives your IP address.</p>
 <p><strong>Download count:</strong> the home and Download pages ask GitHub's public API for the number of downloads, stars and forks, so GitHub receives your IP address when you open it. It's public data and nothing about you is stored by us.</p>
-<p>This site doesn't set advertising cookies or use analytics.</p>
+<p><strong>Analytics:</strong> this website uses PostHog, hosted in the EU, to count visits and see how the site is used: pages viewed, the referring site, rough location from your IP address (the IP itself is not stored), clicks on download and GitHub links, errors, and recordings of how pages are scrolled and clicked. PostHog stores a cookie to recognise repeat visits. Desktop diagnostics are described above. See <a href="https://posthog.com/privacy">PostHog's privacy policy</a>.</p>
+<p>This site doesn't set advertising cookies.</p>
 
 <h2>Your choices</h2>
-<p>You can turn off each optional online feature in the app's settings, and uninstalling removes the app.</p>
+<p>You can turn off each optional online feature in the app's settings, and uninstalling removes the app. Desktop diagnostics have no switch in the app yet. Website analytics runs only on this website, so you can block PostHog in your browser or use an ad blocker to stop it.</p>
 <p>To ask about your data, open an issue on GitHub (see below).</p>
 
 <h2>Changes and contact</h2>
@@ -74,9 +77,9 @@ a{color:inherit}
 <footer class="foot"><div class="sbar">
   <div class="cols">
     <div><a class="brand" href="./"><img src="favicon-32.png" alt="" width="22" height="22">Islet</a><p>The notch Windows never had. Free and open source, for Windows 10 and 11.</p></div>
-    <div><h4>Product</h4><ul><li><a href="features.html">Features</a></li><li><a href="downloads.html">Download</a></li><li><a href="changelog.html">Changelog</a></li><li><a href="blog/">Blog</a></li></ul></div>
-    <div><h4>Project</h4><ul><li><a href="about.html">About</a></li><li><a href="https://github.com/goprocker/Islet">GitHub</a></li><li><a href="https://github.com/goprocker/Islet/issues/new">Report a problem</a></li><li><a href="https://www.linkedin.com/in/gopinath2638">LinkedIn</a></li></ul></div>
-    <div><h4>Legal</h4><ul><li><a href="privacy.html">Privacy</a></li><li><a href="terms.html">Terms</a></li><li><a href="https://github.com/goprocker/Islet/blob/main/LICENSE">MIT licence</a></li></ul></div>
+    <div><h4>Product</h4><ul><li><a href="features">Features</a></li><li><a href="downloads">Download</a></li><li><a href="changelog">Changelog</a></li><li><a href="blog/">Blog</a></li></ul></div>
+    <div><h4>Project</h4><ul><li><a href="about">About</a></li><li><a href="https://github.com/goprocker/Islet">GitHub</a></li><li><a href="https://github.com/goprocker/Islet/issues/new">Report a problem</a></li><li><a href="https://www.linkedin.com/in/gopinath2638">LinkedIn</a></li></ul></div>
+    <div><h4>Legal</h4><ul><li><a href="privacy">Privacy</a></li><li><a href="terms">Terms</a></li><li><a href="https://github.com/goprocker/Islet/blob/main/LICENSE">MIT licence</a></li></ul></div>
     <div><h4>Featured on</h4><ul><li><a href="https://makerroster.com/products/islet">MakerRoster</a></li><li><a href="https://www.sideprojectors.com/project/115638/islet-dynamic-island-for-windows">SideProjectors</a></li></ul></div>
   </div>
   <small>© 2026 Gopinath. A product by <a href="https://www.loopfound.in">LoopFound</a>, free and open source under the <a href="https://github.com/goprocker/Islet/blob/main/LICENSE">MIT licence</a>.</small>
