@@ -18,7 +18,7 @@ function setup(displays, primary, size = "normal") {
     screen: { getAllDisplays: () => displays(), getPrimaryDisplay: () => primary(), on: (ev, fn) => { handlers[ev] = fn; } },
     win: { setBounds: b => bounds.push(b), webContents: { setZoomFactor: z => zoom.push(z) } },
   };
-  vm.runInNewContext(between("function targetDisplay()", "function createWindow()") + between('screen.on("display-added"', "globalShortcut.register"), context);
+  vm.runInNewContext(between("function targetDisplay()", "function createWindow()") + between('screen.on("display-added"', 'registerHotkey("Control+Alt+N"'), context);
   return { fire: () => handlers["display-metrics-changed"](), last: () => bounds.at(-1), zoom: () => zoom.at(-1) };
 }
 const display = (id, x, width) => ({ id, bounds: { x, y: 0, width, height: 1080 } });

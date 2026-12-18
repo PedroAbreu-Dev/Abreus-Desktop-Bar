@@ -780,12 +780,20 @@ function openSearch() {
   win.focus();
   send("search");
 }
+// hotkeys another app already owns; the tray menu lists them
+const failedHotkeys = new Set();
+function registerHotkey(accelerator, fn) {
+  const ok = globalShortcut.register(accelerator, fn);
+  if (ok) failedHotkeys.delete(accelerator);
+  else { failedHotkeys.add(accelerator); console.warn(`${accelerator} is already taken by another app`); }
+  return ok;
+}
 let searchKey = false;
 function applySearchHotkey() {
   if (config.universalSearch && !searchKey) {
-    searchKey = globalShortcut.register("Control+Alt+Space", openSearch);
-    if (!searchKey) console.warn("Ctrl+Alt+Space is already taken by another app");
-  } else if (!config.universalSearch && searchKey) { globalShortcut.unregister("Control+Alt+Space"); searchKey = false; }
+    searchKey = registerHotkey("Control+Alt+Space", openSearch);
+  } else if (!config.universalSearch && searchKey) { globalShortcut.unregister("Control+Alt+Space"); searchKey = false; failedHotkeys.delete("Control+Alt+Space"); }
+  if (tray) buildMenu(); // keep the "Taken by another app" line current when this runs after startup
 }
 
 // ---- file shelf: hold files here, drag them out anywhere ----
@@ -1261,6 +1269,7 @@ function buildMenu() {
   const current = targetDisplay().id;
   tray.setContextMenu(Menu.buildFromTemplate([
     ...(updateReady ? [{ label: `Restart to update to ${updateReady}`, click: installUpdate }, { type: "separator" }] : []),
+    ...(failedHotkeys.size ? [{ label: `Taken by another app: ${[...failedHotkeys].join(", ")}`, enabled: false }, { type: "separator" }] : []),
     { label: "Show / hide Islet  (Ctrl+Alt+N)", click: () => send("toggle") },
     {
       label: timerEnd ? "Timer (running)" : "Timer", submenu: [
@@ -1390,9 +1399,10 @@ app.whenReady().then(() => {
   // resolution, scale or primary monitor changed with nothing plugged in. Sizes here are
   // already device-independent, so the zoom stays the size setting and isn't scaled again
   screen.on("display-metrics-changed", () => { buildMenu(); placeWindow(); });
-  globalShortcut.register("Control+Alt+N", () => send("toggle"));
-  globalShortcut.register("Control+Alt+M", nextScreen);
+  registerHotkey("Control+Alt+N", () => send("toggle"));
+  registerHotkey("Control+Alt+M", nextScreen);
   applySearchHotkey();
+  buildMenu(); // lists any hotkey another app already owns
   refreshApps(); // ready before the first search
   refreshFiles().catch(e => console.warn("files", e.message));
   setInterval(() => refreshFiles().catch(e => console.warn("files", e.message)), 600000);
