@@ -75,7 +75,7 @@ pre.t { padding: 3mm 4mm; margin: 1.5mm 0 1.5mm; font-size: 8pt; }
   <p style="color:#6e6e73">Music, Claude Code and Codex activity, notifications, battery and more,<br>in one small black pill at the top of your screen.</p>
   <div class="meta">
     <div><small>MADE BY</small><b>Gopinath</b></div>
-    <div><small>VERSION</small><b>2.6.20</b></div>
+    <div><small>VERSION</small><b>2.6.21</b></div>
     <div><small>PLATFORM</small><b>Windows 10 / 11</b></div>
     <div><small>BUILT WITH</small><b>Electron 45</b></div>
   </div>
@@ -708,6 +708,31 @@ node_modules\electron\dist\electron.exe . --remote-debugging-port=9333</pre>
   <ul>
     <li><b>Desktop logs</b>: startup, shutdown and update-download records can be exported to PostHog in the EU. They include app and runtime versions and the environment, but never clipboard text, notification contents, file paths, tokens or agent activity. The privacy notice describes this.</li>
     <li><b>Electron 45.6.1</b>, and the build-time <code>glob</code> is replaced with a patched version. Building from source needs Node 22.12 or newer.</li>
+  </ul>
+  <div class="foot"><span>Islet · Project Guide</span><span>© 2026 Gopinath. All rights reserved.</span><span class="n"></span></div>
+</section>
+
+<section class="page">
+  <div class="kick">SECTION 14 · 2.6.21</div>
+  <h1>What's new in 2.6.21</h1>
+  <div class="lead">Phone drop keeps uploads safe, hotkey clashes are reported, and a round of fixes.</div>
+  <h2>Phone drop</h2>
+  <ul>
+    <li><b>Shelf list refreshes</b> on the Phone drop page, without dropping uploads that are still running.</li>
+    <li><b>Uploads in progress</b> are no longer cut off when the 10-minute lifetime ends.</li>
+  </ul>
+  <h2>Fixes</h2>
+  <ul>
+    <li><b>Hotkeys</b>: the tray menu says when another app already owns one of Islet's shortcuts.</li>
+    <li><b>Claude hooks</b>: Claude's settings file is written atomically when hooks are installed, so a crash can't leave it half-written.</li>
+    <li><b>Clipboard search</b> looks through the whole text of each item, not only the preview.</li>
+    <li><b>Dev panel</b> keeps large numbers exact when it decodes JSON.</li>
+    <li><b>Clean install snippet</b> works in Windows PowerShell and cmd.exe.</li>
+    <li><b>AI coding</b> counts <code>make</code> only when it is the command itself, also with leading spaces.</li>
+  </ul>
+  <h2>Build</h2>
+  <ul>
+    <li><b>Electron 45.7.0</b>, plus routine dependency updates.</li>
   </ul>
   <div class="foot"><span>Islet · Project Guide</span><span>© 2026 Gopinath. All rights reserved.</span><span class="n"></span></div>
 </section>
