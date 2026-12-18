@@ -3,6 +3,7 @@
 // functions that run programs take the runner as an argument.
 const fs = require("fs");
 const path = require("path");
+const { json: prettyJson } = require("./clip-actions");
 
 // ---- git ----
 // `git status --porcelain=v2 --branch` -> { branch, ahead, behind, files: [{ code, file }] }
@@ -71,7 +72,9 @@ function decode(input) {
   }
   // JSON object or array
   if (/^[[{]/.test(s)) {
-    try { return { kind: "json", title: "JSON", text: JSON.stringify(JSON.parse(s), null, 2) }; } catch {}
+    // prettyJson keeps each number's source text (big IDs, 1e400), unlike JSON.parse + stringify
+    const text = prettyJson(s, 2);
+    if (text) return { kind: "json", title: "JSON", text };
   }
   // Unix time in seconds or milliseconds (2001..2286)
   if (/^\d{10}(\d{3})?$/.test(s)) {
@@ -102,11 +105,22 @@ function decode(input) {
 
 // ---- snippets ----
 const MAX_SNIPPETS = 40;
+// Each shell gets its own line: PowerShell 5.1 has no && and no rm, and cmd.exe has no ;.
+const CLEAN_INSTALL = [
+  { name: "Clean install (PowerShell)", text: "Remove-Item -Recurse -Force node_modules; npm ci" },
+  { name: "Clean install (cmd.exe)", text: "rmdir /s /q node_modules & npm ci" },
+];
+const OLD_CLEAN_INSTALL_TEXT = "rm -rf node_modules && npm ci"; // what earlier versions saved
 const DEFAULT_SNIPPETS = [
   { name: "Undo last commit, keep changes", text: "git reset --soft HEAD~1" },
   { name: "Safe force push", text: "git push --force-with-lease" },
-  { name: "Clean install", text: "rm -rf node_modules && npm ci" },
+  ...CLEAN_INSTALL,
 ];
+// A saved list still holding the old POSIX text gets that one entry replaced by the new defaults.
+function upgradeSnippets(list) {
+  if (!Array.isArray(list)) return list;
+  return list.flatMap(x => (x && typeof x.text === "string" && x.text.trim() === OLD_CLEAN_INSTALL_TEXT) ? CLEAN_INSTALL : [x]);
+}
 function cleanSnippets(list) {
   if (!Array.isArray(list)) return null;
   return list
@@ -115,7 +129,7 @@ function cleanSnippets(list) {
     .slice(0, MAX_SNIPPETS);
 }
 function loadSnippets(dir) {
-  try { return cleanSnippets(JSON.parse(fs.readFileSync(path.join(dir, "snippets.json"), "utf8"))) || DEFAULT_SNIPPETS; } catch { return DEFAULT_SNIPPETS; }
+  try { return cleanSnippets(upgradeSnippets(JSON.parse(fs.readFileSync(path.join(dir, "snippets.json"), "utf8")))) || DEFAULT_SNIPPETS; } catch { return DEFAULT_SNIPPETS; }
 }
 // returns the list as stored; throws when it couldn't be written (#256). It goes to a temp file that
 // is renamed over the old one, so a failed save leaves the stored snippets as they were.
