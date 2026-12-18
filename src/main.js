@@ -594,6 +594,7 @@ async function pollClipboard() {
 }
 ipcMain.on("copyClip", (_, i) => { const t = clipStore().text(i); if (t !== undefined) { lastClip = t; clipboard.writeText(t).catch(e => console.warn("clipboard", e.message)); } });
 ipcMain.on("pinClip", (_, i) => { clipStore().togglePin(i); sendClips(); });
+ipcMain.handle("searchClips", (_, q) => clipStore().view(typeof q === "string" ? q.slice(0, 500) : ""));
 // saves answer { ok, value } or { ok: false, error } so the panel can say when an edit wasn't stored
 let notesText = null, snippetsCache = null;
 const notesValue = () => notesText ??= loadNotes(app.getPath("userData"));

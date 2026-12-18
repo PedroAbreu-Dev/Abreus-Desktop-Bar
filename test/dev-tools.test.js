@@ -64,6 +64,12 @@ test("decode: JWT, JSON, timestamps, base64, URL encoding", () => {
   assert.equal(dev.decode(""), null);
 });
 
+test("decode: JSON keeps every number's exact text", () => {
+  const out = dev.decode('{"id":9007199254740993,"big":1e400}').text;
+  assert.match(out, /"id": 9007199254740993/);
+  assert.match(out, /"big": 1e400/);
+});
+
 test("snippets: defaults, save, and junk filtered", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "islet-snip-"));
   assert.deepEqual(dev.loadSnippets(dir), dev.DEFAULT_SNIPPETS);
@@ -114,6 +120,32 @@ test("snippets: a failed save throws and leaves the stored list as it was (#256)
     assert.deepEqual(dev.saveSnippets(dir, [{ name: "must persist", text: "echo value" }]), [{ name: "must persist", text: "echo value" }]);
     assert.deepEqual(dev.loadSnippets(dir), [{ name: "must persist", text: "echo value" }]);
     assert.ok(!fs.existsSync(path.join(dir, "snippets.json.tmp")), "no temp file left behind");
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("Clean install snippet runs in Windows PowerShell 5.1 (#345)", () => {
+  const clean = dev.DEFAULT_SNIPPETS.find(s => s.name.startsWith("Clean install"));
+  assert.ok(clean, "the Clean install default exists");
+  assert.ok(!clean.text.includes("&&"), `Clean install must not use && (PowerShell 5.1 parse error): ${clean.text}`);
+  assert.ok(!/\brm -rf\b/.test(clean.text), `Clean install must not use rm -rf: ${clean.text}`);
+  assert.match(clean.text, /Remove-Item -Recurse -Force node_modules; npm ci/);
+  const cmd = dev.DEFAULT_SNIPPETS.find(s => s.name === "Clean install (cmd.exe)");
+  assert.ok(cmd, "a cmd.exe Clean install default exists");
+  assert.ok(!cmd.text.includes("&&") && !/\brm -rf\b/.test(cmd.text), `cmd.exe line must not use POSIX syntax: ${cmd.text}`);
+  assert.match(cmd.text, /rmdir \/s \/q node_modules & npm ci/);
+});
+
+test("a snippets.json saved with the old POSIX Clean install is upgraded on load (#345)", () => {
+  const dir = path.join(os.tmpdir(), "islet-snip-upgrade-" + process.pid);
+  fs.mkdirSync(dir, { recursive: true });
+  try {
+    fs.writeFileSync(path.join(dir, "snippets.json"), JSON.stringify([
+      { name: "Mine", text: "echo hi" },
+      { name: "Clean install", text: "rm -rf node_modules && npm ci" },
+    ]));
+    const names = dev.loadSnippets(dir).map(s => s.name);
+    assert.deepEqual(names, ["Mine", "Clean install (PowerShell)", "Clean install (cmd.exe)"]);
+    assert.ok(!dev.loadSnippets(dir).some(s => s.text.includes("&&")), "no POSIX Clean install text is left");
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
