@@ -197,6 +197,21 @@ function hasHooks(t) {
   try { s = readJson(t.file); } catch { return false; }
   return t.events.every(ev => JSON.stringify(s.hooks?.[ev] || []).includes(MARK));
 }
+// write to a temp file, flush it to disk, then rename it over the old one, so a crash mid-write never leaves the agent's settings truncated
+function writeJsonAtomic(file, obj) {
+  // a dotfiles symlink: write the file it points to, so the link survives
+  let target = file;
+  try { target = fs.realpathSync(file); } catch {}
+  const tmp = target + ".tmp";
+  try {
+    fs.writeFileSync(tmp, JSON.stringify(obj, null, 2));
+    // keep the original's permissions (renaming a new file over it would reset them)
+    try { fs.chmodSync(tmp, fs.statSync(target).mode & 0o7777); } catch {}
+    const fd = fs.openSync(tmp, "r+");
+    try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    fs.renameSync(tmp, target);
+  } catch (e) { try { fs.rmSync(tmp, { force: true }); } catch {} throw e; }
+}
 function installed() { return hasHooks(targets()[0]); }
 // set up by an older Islet: every hook it added then is still there
 function installedBefore() { return hasHooks({ ...targets()[0], events: EVENTS.filter(ev => ev !== "PreToolUse") }); }
@@ -222,7 +237,7 @@ function install() {
       });
       s.hooks[ev] = list;
     }
-    fs.writeFileSync(t.file, JSON.stringify(s, null, 2));
+    writeJsonAtomic(t.file, s);
   }
 }
 // Older Islet versions gave the PermissionRequest hook a 5 s timeout, shorter than the time
@@ -245,7 +260,7 @@ function fixPermissionTimeouts() {
     if (!changed) continue;
     try {
       fs.copyFileSync(t.file, t.file + ".islet-backup");
-      fs.writeFileSync(t.file, JSON.stringify(s, null, 2));
+      writeJsonAtomic(t.file, s);
       fixed.push(t.file);
     } catch (e) { console.warn("hook timeout fix", e.message); }
   }
@@ -266,7 +281,7 @@ function fixShellMatchers() {
         const other = g.hooks.filter(h => !JSON.stringify(h).includes(MARK));
         return [...(other.length ? [{ ...g, hooks: other }] : []), { ...g, matcher: "Bash|PowerShell", hooks: own }];
       });
-      if (changed) { fs.copyFileSync(t.file, t.file + ".islet-backup"); fs.writeFileSync(t.file, JSON.stringify(s, null, 2)); }
+      if (changed) { fs.copyFileSync(t.file, t.file + ".islet-backup"); writeJsonAtomic(t.file, s); }
     } catch (e) { console.warn("hook shell migration", e.message); }
   }
 }
@@ -278,7 +293,7 @@ function uninstall() {
       if (!s.hooks[ev].length) delete s.hooks[ev];
     }
     if (!Object.keys(s.hooks).length) delete s.hooks;
-    fs.writeFileSync(t.file, JSON.stringify(s, null, 2));
+    writeJsonAtomic(t.file, s);
   }
 }
 
