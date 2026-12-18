@@ -10,6 +10,9 @@ test("kind spots tests and builds", () => {
   assert.equal(build.kind("python -m pytest -q"), "test");
   assert.equal(build.kind("npm run build"), "build");
   assert.equal(build.kind("cargo build"), "build");
+  assert.equal(build.kind('git commit -m "make the badge work"'), "");
+  assert.equal(build.kind("echo make"), "");
+  assert.equal(build.kind("  make"), "build");
   assert.equal(build.kind("git status"), "");
   assert.equal(build.kind(""), "");
   assert.equal(build.kind(undefined), "");
