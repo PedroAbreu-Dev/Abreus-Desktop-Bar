@@ -8,8 +8,10 @@ const path = require("path");
 const crypto = require("crypto");
 
 const LIFETIME = 10 * 60 * 1000;
+const HARD_CAP = 60 * 60 * 1000;
 const MAX_FILE = 2 * 1024 ** 3;
 let server = null, session = "", secret = "", stopTimer = null, url = "", starting = null, abortStart = null;
+let active = 0, hardDeadline = 0, idleMs = LIFETIME;
 const connections = new Set(), nonces = new Set();
 
 function lanAddress(ifaces = os.networkInterfaces()) {
@@ -74,16 +76,37 @@ for(const f of list){if(cancelAll)break;const row=document.createElement("div"),
 try{await upload(f,f.name,v=>{bar.value=v;s.textContent="Sending "+f.name+"... "+Math.round(v*100)+"%"});ok++}catch(err){if(err.message==="cancelled")cancelled++;else bad.push(f.name)}finally{current=null}}
 stop.hidden=true;box.replaceChildren();s.textContent=bad.length?"Couldn't send "+bad.join(", ")+(ok?" ("+ok+" sent)":"")+". Pick again to retry.":cancelled?"Cancelled "+cancelled+(ok?" ("+ok+" sent)":"")+".":(ok>1?"Sent "+ok+" files":"Sent "+list[0].name);e.target.value=""};load()</script></body></html>`;
 
-function start({ dir, shelf, onFile, lifetime = LIFETIME }) {
+// The lifetime counts idle time: it restarts when the last running transfer ends, and the session
+// never runs past HARD_CAP from its start. A transfer still running at the deadline is allowed to finish.
+function arm(ms) {
   clearTimeout(stopTimer);
-  stopTimer = setTimeout(stop, lifetime);
+  stopTimer = setTimeout(onLifetime, Math.max(0, Math.min(ms, hardDeadline - Date.now())));
+}
+function onLifetime() {
+  if (active > 0 && Date.now() < hardDeadline) return arm(idleMs);
+  stop();
+}
+// emitter: the response for a download (it streams after the request ends), the request for an upload
+function track(emitter, srv) {
+  active++;
+  emitter.once("close", () => {
+    if (server !== srv) return;
+    if (--active === 0) arm(idleMs);
+  });
+}
+
+function start({ dir, shelf, onFile, lifetime = LIFETIME }) {
   // one startup per session: a caller that arrives while the server is still binding shares its promise
   if (starting) return starting;
+  idleMs = lifetime;
   const host = lanAddress();
   if (!host) return Promise.reject(new Error("Connect to Wi-Fi or Ethernet to use Phone drop."));
   session = crypto.randomBytes(8).toString("hex");
   secret = crypto.randomBytes(32).toString("hex");
   nonces.clear();
+  active = 0;
+  hardDeadline = Date.now() + HARD_CAP;
+  arm(idleMs);
   const srv = server = http.createServer((req, res) => {
     let u;
     try { u = new URL(req.url, "http://x"); } catch { res.writeHead(400); return res.end(); }
@@ -109,11 +132,14 @@ function start({ dir, shelf, onFile, lifetime = LIFETIME }) {
     }
     if (req.method === "GET" && parts[1] === "f" && files.some(x => x.id === parts[2])) {
       const f = files.find(x => x.id === parts[2]);
+      track(res, srv);
       if (!fs.existsSync(f.path)) { res.writeHead(404); return res.end(); }
       res.writeHead(200, { "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}` });
       return fs.createReadStream(f.path).on("error", () => res.destroy()).pipe(res);
     }
     if (req.method === "POST" && parts[1] === "up") {
+      // tracked on the response: it ends only after the file is written and renamed
+      track(res, srv);
       if (Number(req.headers["content-length"]) > MAX_FILE) { res.writeHead(413); return res.end(); }
       // a missing, blocked or read-only upload folder fails this one request, not the server
       let p, tmp;
@@ -175,7 +201,7 @@ function start({ dir, shelf, onFile, lifetime = LIFETIME }) {
 function stop() {
   clearTimeout(stopTimer); server?.close();
   for (const socket of connections) socket.destroy();
-  connections.clear(); nonces.clear();
+  connections.clear(); nonces.clear(); active = 0;
   abortStart?.();
   abortStart = null;
   server = null; starting = null; url = ""; session = ""; secret = "";
