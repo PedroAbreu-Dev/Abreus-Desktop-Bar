@@ -12,7 +12,7 @@ function deferred() { let resolve; const promise = new Promise(r => { resolve = 
 function open(initial) {
   const el = (name, type, extra = {}) => ({ name, type, value: "", checked: false, ...extra });
   const els = [
-    el("weatherCity", "text"), el("downloadsFolder", "text"), el("idleHide", "checkbox"), el("permissionWaitSeconds", "number"),
+    el("weatherCity", "text"), el("downloadsFolder", "text"), el("calendarIcsUrl", "text"), el("idleHide", "checkbox"), el("permissionWaitSeconds", "number"),
     el("accentMode", "radio", { value: "album" }), el("accentMode", "radio", { value: "fixed" }), el("accentColor", "color"),
   ];
   const listeners = {};
@@ -26,9 +26,9 @@ function open(initial) {
       return els.find(e => e.name === name && (!value || e.value === value));
     },
   }, "form");
-  const load = deferred(), saves = [];
+  const load = deferred(), saves = [], texts = {};
   const context = {
-    document: { querySelector: () => form, getElementById: () => ({ textContent: "", hidden: false, addEventListener() {} }) },
+    document: { querySelector: () => form, getElementById: id => (texts[id] ||= { textContent: "", hidden: false, addEventListener() {} }) },
     window: { settings: {
       load: () => load.promise,
       save: v => { const d = deferred(); saves.push({ values: v, ...d }); return d.promise; },
@@ -39,7 +39,7 @@ function open(initial) {
   const field = n => els.find(e => e.name === n);
   const change = () => listeners.formchange[0]();
   const ready = async () => { load.resolve({ weatherCity: "Chennai", downloadsFolder: "", idleHide: false, permissionWaitSeconds: 8, accent: "album", ...initial }); await tick(); };
-  return { field, change, ready, load, saves, els, input: () => listeners.forminput[0]() };
+  return { field, change, ready, load, saves, els, texts, input: () => listeners.forminput[0]() };
 }
 const server = (values, over) => ({ weatherCity: values.weatherCity, downloadsFolder: values.downloadsFolder, idleHide: values.idleHide, permissionWaitSeconds: values.permissionWaitSeconds, accent: values.accent, ...over });
 
@@ -86,10 +86,10 @@ test("a colour picked during a save keeps its accent mode", async () => {
   await f.ready();
   f.field("idleHide").checked = true;
   f.change();
-  f.els[4].checked = false; f.els[5].checked = true; f.field("accentColor").value = "#123456";
+  f.els[5].checked = false; f.els[6].checked = true; f.field("accentColor").value = "#123456";
   f.saves[0].resolve(server(f.saves[0].values));
   await tick();
-  assert.strictEqual(f.els[5].checked, true);
+  assert.strictEqual(f.els[6].checked, true);
   assert.strictEqual(f.field("accentColor").value, "#123456");
 });
 test("an edit made before the settings load survives, and is saved with them", async () => {
@@ -107,4 +107,15 @@ test("an edit made before the settings load survives, and is saved with them", a
 test("typing a text field saves without waiting for blur (#335)", async () => {
   const f=open(); await f.ready(); f.field("weatherCity").value="Tokyo"; f.input();
   assert.strictEqual(f.saves[0].values.weatherCity,"Tokyo");
+});
+
+test("a refused calendar link stays in the field with the reason (#334)", async () => {
+  const f = open({ calendarIcsUrl: "https://example.com/old.ics" });
+  await f.ready();
+  f.field("calendarIcsUrl").value = "my calendar";
+  f.change();
+  f.saves[0].resolve(server(f.saves[0].values, { calendarIcsUrl: "https://example.com/old.ics", problems: { calendarIcsUrl: "Not a link" } }));
+  await tick();
+  assert.strictEqual(f.field("calendarIcsUrl").value, "my calendar");
+  assert.strictEqual(f.texts.status.textContent, "Not a link");
 });

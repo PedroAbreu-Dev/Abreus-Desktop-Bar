@@ -217,3 +217,27 @@ test("the page uploads with XHR so progress events arrive, and Cancel aborts the
     assert.deepStrictEqual(els.p.children, []);
   } finally { pd.stop(); }
 });
+
+test("the page names files over the limit instead of sending them (#348)", { skip: !lan }, async () => {
+  const url = await pd.start({ dir: fs.mkdtempSync(os.tmpdir() + "/pdb"), shelf: () => [], onFile() {} });
+  try {
+    const [, html] = await plain(url), open = html.indexOf(">", html.indexOf("<script")) + 1, u = new URL(url), els = {}, sent = [];
+    const el = () => ({ textContent: "", append() {}, replaceChildren() {} });
+    let reply = 200;
+    class FakeXHR { constructor() { this.upload = {}; } open() {} setRequestHeader() {} send(f) { sent.push(f.name); this.status = reply; this.onload(); } }
+    vm.runInNewContext(html.slice(open, html.indexOf("</script", open)), {
+      location: { hash: u.hash, pathname: u.pathname, href: url }, history: { replaceState() {} }, TextEncoder, URL, Uint8Array, Uint32Array, DataView,
+      crypto: { getRandomValues: b => b.fill(1) }, fetch: () => new Promise(() => {}), XMLHttpRequest: FakeXHR, setTimeout, setInterval() {},
+      document: { getElementById: id => els[id] ||= el(), createElement: el, addEventListener() {}, visibilityState: "hidden" }
+    });
+    const pick = async files => { await els.f.onchange({ target: { files, value: "" } }); return els.s.textContent; };
+    const big = { name: "film.mp4", size: 2 * 1024 ** 3 + 1 }, small = { name: "a.txt", size: 5 };
+    assert.strictEqual(await pick([big]), "Too large (max 2 GB): film.mp4.");
+    assert.strictEqual(await pick([big, small]), "Too large (max 2 GB): film.mp4. Sent a.txt");
+    assert.deepStrictEqual(sent, ["a.txt"]);
+    reply = 413;
+    assert.strictEqual(await pick([small]), "Too large (max 2 GB): a.txt.");
+    reply = 500;
+    assert.strictEqual(await pick([small]), "Couldn't send a.txt. Pick again to retry.");
+  } finally { pd.stop(); }
+});

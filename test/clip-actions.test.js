@@ -84,3 +84,9 @@ test("line actions keep LF or CRLF and a final newline (#283)", () => {
     }
   }
 });
+
+test("Title Case keeps acronyms and brand names (#324)", () => {
+  assert.strictEqual(run("title", "it's the iPhone of McDonald"), "It's The iPhone Of McDonald");
+  assert.strictEqual(run("title", "a NASA photo over USB-C"), "A NASA Photo Over USB-C");
+  assert.strictEqual(run("title", "HELLO WORLD"), "Hello World"); // text typed in capitals is still fixed
+});

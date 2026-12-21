@@ -14,6 +14,12 @@ $q = [int]$env:ISLET_Q; if ($q -lt 1 -or $q -gt 100) { $q = 90 }
 $img = $null; $bmp = $null; $g = $null; $fs = $null; $created = $false
 try {
   try { $img = [System.Drawing.Image]::FromFile($src) } catch { [Console]::Error.WriteLine("couldn't read the image"); exit 1 }
+  # phones store photos sideways with an EXIF tag saying how to turn them; the new file has no
+  # such tag, so turn the pixels instead (#330)
+  if ($img.PropertyIdList -contains 0x0112) {
+    $flip = @{ 2 = "RotateNoneFlipX"; 3 = "Rotate180FlipNone"; 4 = "Rotate180FlipX"; 5 = "Rotate90FlipX"; 6 = "Rotate90FlipNone"; 7 = "Rotate270FlipX"; 8 = "Rotate270FlipNone" }[[int][BitConverter]::ToUInt16($img.GetPropertyItem(0x0112).Value, 0)]
+    if ($flip) { $img.RotateFlip([System.Drawing.RotateFlipType]$flip) }
+  }
   $w = $img.Width; $h = $img.Height
   if ($mode -eq "half") { $w = [Math]::Max(1, [int][Math]::Round($w / 2, [MidpointRounding]::AwayFromZero)); $h = [Math]::Max(1, [int][Math]::Round($h / 2, [MidpointRounding]::AwayFromZero)) }
   elseif ($mode -eq "fit1920") {
