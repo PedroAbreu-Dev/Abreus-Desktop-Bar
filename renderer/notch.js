@@ -359,6 +359,7 @@ $("like").onclick = () => {
 };
 // scroll over the music side: Spotify's own volume, not the system's
 $("music").addEventListener("wheel", e => {
+  if (e.target.closest(".panel")) return;
   e.preventDefault();
   if (canChangeVolume()) window.bridge.volume(e.deltaY < 0 ? 0.05 : -0.05);
 }, { passive: false });
