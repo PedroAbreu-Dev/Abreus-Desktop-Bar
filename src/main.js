@@ -672,17 +672,24 @@ ipcMain.handle("search", (_, q) => {
   searchResults = new Map(top.map(r => [r.id, r]));
   return top.map(({ id, title, sub, kind }) => ({ id, title, sub, kind }));
 });
+// Only radios.ps1's own "no <kind> radio" error means the radio is missing; any other failure gives its reason.
+function radioToggleMessage(kind, out, stderr, code) {
+  const name = kind === "wifi" ? "Wi-Fi" : "Bluetooth";
+  let r = null;
+  try { r = JSON.parse(String(out).trim()); } catch {}
+  if (r?.[kind]) return `${name} turned ${String(r[kind]).toLowerCase()}`;
+  if (r?.error === `no ${kind} radio`) return `No ${name} found on this PC`;
+  const why = r?.error || String(stderr).trim().split(/\r?\n/)[0] || (code ? `PowerShell exited with code ${code}` : "no reply from PowerShell");
+  return `Couldn't change ${name}: ${why}`;
+}
 function toggleRadio(kind) {
   const name = kind === "wifi" ? "Wi-Fi" : "Bluetooth";
   const p = spawn("powershell.exe", [...PS, path.join(__dirname, "radios.ps1"), "toggle", kind], { windowsHide: true });
-  let out = "";
+  let out = "", err = "";
   p.stdout.on("data", d => { out += d; });
+  p.stderr.on("data", d => { err += d; });
   p.on("error", e => send("searchDone", `Couldn't change ${name}: ${e.message}`));
-  p.on("exit", () => {
-    let r = null;
-    try { r = JSON.parse(out.trim()); } catch {}
-    send("searchDone", r?.[kind] ? `${name} turned ${String(r[kind]).toLowerCase()}` : `No ${name} found on this PC`);
-  });
+  p.on("exit", code => send("searchDone", radioToggleMessage(kind, out, err, code)));
 }
 // ---- quick settings panel: radio tiles, volume and brightness sliders ----
 function runScript(file, args) {
