@@ -51,6 +51,7 @@ contextBridge.exposeInMainWorld("bridge", {
   snippetFromClipboard: () => ipcRenderer.invoke("snippetFromClipboard"),
   onGithub: on("github"),
   onGhLive: on("ghLive"),
+  heldGithub: n => ipcRenderer.send("heldGithub", n),
   dismissNotification: id => ipcRenderer.send("dismissNotification", id),
   onObsRec: on("obsRec"),
   obsRec: () => ipcRenderer.invoke("obsRec"),

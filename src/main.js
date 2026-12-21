@@ -476,8 +476,16 @@ function readClaude({ force = false, full = false } = {}) {
   return claudeRun;
 }
 ipcMain.on("permissionAnswer", (_, id, decision) => bridge.answer(id, decision, gone => send("permissionGone", gone)));
+let bridgeError = "";
+function setBridgeError(msg) {
+  if (msg === bridgeError) return;
+  bridgeError = msg;
+  if (tray) buildMenu();
+  if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send("bridgeStatus", bridgeError);
+}
 function startBridge() {
   const started = bridge.start({
+    onState: setBridgeError,
     // a session we don't know yet (new or resumed transcript) needs a full walk to be found
     onStatus: session => readClaude({ force: true, full: !bridge.codex.has(session) && ![...transcriptCandidates].some(p => path.basename(p, ".jsonl") === session) }),
     onPermission: p => send("permission", p),
@@ -485,7 +493,7 @@ function startBridge() {
     onBuild: b => send("build", b),
     permissionWait: () => Number(config.permissionWaitSeconds ?? 8) * 1000,
   });
-  if (!started) { console.warn("hook bridge disabled: couldn't secure its authentication token"); return; }
+  if (!started) { console.warn("hook bridge disabled: couldn't secure its authentication token"); setBridgeError("couldn't secure its authentication token"); return; }
   if (welcomePending) return; // the welcome window asks first
   // hooks are installed once automatically; the tray item can remove them
   const flag = path.join(app.getPath("userData"), "hooks-set");
@@ -568,10 +576,18 @@ function sendDnd(force) {
   const on = dndActive();
   if (force || on !== lastDnd) {
     // turning off: one line about what came in meanwhile
-    if (lastDnd && !on) { const m = missed.take(); if (m) send("dndSummary", m); }
+    if (lastDnd && !on) flushMissed();
     lastDnd = on; send("dnd", on); if (tray) buildMenu();
   }
 }
+// what was held back, unless it is still being held back
+function flushMissed(focusing = false) {
+  if (focusing || dndActive()) return;
+  const m = missed.take();
+  if (m) send("dndSummary", m);
+}
+// GitHub items the notch kept quiet for Do Not Disturb or a focus round (#343)
+ipcMain.on("heldGithub", (_, n) => { if (Number.isInteger(n) && n > 0 && n <= 1000) missed.add("GitHub", n); });
 ipcMain.on("toggleDnd", toggleDnd);
 
 // ---- clipboard history: last 20 copied texts in memory, plus pinned ones kept in userData/clip-pins.json ----
@@ -953,7 +969,7 @@ function openSettings() {
 }
 let calendarState = null;
 function publishCalendar(ev) { calendarState = ev; send("calendar", ev); if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send("calendarStatus", ev); }
-const settingsView = () => ({ ...config, calendarState, hooks: bridge.installed(), login: login(), petName: loadPet(config.customPet)?.name || "" });
+const settingsView = () => ({ ...config, calendarState, hooks: bridge.installed(), bridgeError, login: login(), petName: loadPet(config.customPet)?.name || "" });
 // custom pet: pick a Codex Pets pack (.zip or pet.json) the user downloaded; it is checked and copied into userData/pets
 ipcMain.handle("settings:pickPet", async () => {
   const r = await dialog.showOpenDialog(settingsWin, { title: "Choose a pet", properties: ["openFile"], filters: [{ name: "Pet (zip or pet.json)", extensions: ["zip", "json"] }] });
@@ -985,6 +1001,7 @@ function saveSettings(v) {
   // only known keys, each checked; the form can't write anything else
   const str = (x, max = 2000) => (typeof x === "string" ? x.trim().slice(0, max) : "");
   const time = x => (clock(x) ? x : "");
+  const calendarLink = calendar.cleanLink(str(v.calendarIcsUrl)); // null: not a link, so the old one stays
   const next = {
     ...config,
     size: ["compact", "normal", "large"].includes(v.size) ? v.size : "normal",
@@ -996,7 +1013,7 @@ function saveSettings(v) {
     permissionWaitSeconds: Math.min(24, Math.max(0, Math.round(Number(v.permissionWaitSeconds) || 0))),
     lyrics: !!v.lyrics, spotifyClientId: str(v.spotifyClientId, 100),
     weatherCity: str(v.weatherCity, 100), weatherUnit: v.weatherUnit === "F" ? "F" : "C",
-    calendarIcsUrl: /^(https?|webcal):\/\//i.test(str(v.calendarIcsUrl)) ? str(v.calendarIcsUrl).replace(/^webcal:/i, "https:") : "",
+    calendarIcsUrl: calendarLink ?? config.calendarIcsUrl,
     downloadsFolder: str(v.downloadsFolder, 500), clipboardHistory: !!v.clipboardHistory, volumeHud: !!v.volumeHud, focusDnd: !!v.focusDnd, universalSearch: !!v.universalSearch,
     screenshotShelf: !!v.screenshotShelf, agentUpdates: !!v.agentUpdates,
   };
@@ -1008,7 +1025,7 @@ function saveSettings(v) {
   // a hooks file Islet can't read is reported in the settings window ("Couldn't save: …")
   if (!!v.hooks !== bridge.installed()) { try { v.hooks ? bridge.install() : bridge.uninstall(); } finally { buildMenu(); } }
   buildMenu();
-  return settingsView();
+  return { ...settingsView(), ...(calendarLink === null && { problems: { calendarIcsUrl: "That isn't a calendar link, so the previous one was kept. The rest is saved." } }) };
 }
 ipcMain.handle("settings:save", (_, v) => saveSettings(v));
 ipcMain.on("settings:saveSync", (e, v) => { try { saveSettings(v); e.returnValue = { ok: true }; } catch (err) { e.returnValue = { ok: false, error: err.message }; } });
@@ -1301,6 +1318,7 @@ function buildMenu() {
       label: "Connect to Claude Code and Codex", type: "checkbox", checked: bridge.installed(),
       click: () => { try { bridge.installed() ? bridge.uninstall() : bridge.install(); } catch (e) { dialog.showErrorBox("Islet couldn't change the hooks", e.message); } buildMenu(); },
     },
+    ...(bridgeError && bridge.installed() ? [{ label: `No agent status: ${bridgeError}`, enabled: false }] : []),
     { label: "Do Not Disturb", type: "checkbox", checked: dndActive(), click: toggleDnd },
     { label: "Show notifications", type: "checkbox", checked: config.notifications, click: () => { config.notifications = !config.notifications; saveConfig(); applyBanners(); } },
     ...(bannersMissed ? [{ label: `Windows banners still on for ${bannersMissed} apps (registry write blocked)`, enabled: false }] : []),

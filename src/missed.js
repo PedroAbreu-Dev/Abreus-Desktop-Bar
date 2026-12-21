@@ -2,7 +2,7 @@
 function missedLog() {
   let apps = new Map();
   return {
-    add(app) { const a = String(app || "An app"); apps.set(a, (apps.get(a) || 0) + 1); },
+    add(app, n = 1) { const a = String(app || "An app"); apps.set(a, (apps.get(a) || 0) + n); },
     // the summary, or null when nothing came in; either way the log starts again
     take() {
       const list = [...apps].sort((x, y) => y[1] - x[1]);

@@ -13,6 +13,7 @@ function fill(s, since) {
   const fresh = el => read(el) === since.get(el);
   for (const el of form.querySelectorAll("[name]")) {
     if (!fresh(el) || (document.activeElement === el && el.type === "text")) continue;
+    if (s.problems?.[el.name]) continue; // refused: leave it there to be corrected
     const v = s[el.name];
     if (el.type === "checkbox") el.checked = !!v;
     else if (el.type !== "radio" && v !== undefined && v !== null) el.value = v;
@@ -35,15 +36,18 @@ function collect() {
 
 async function save() {
   const mine = ++saves, since = snapshot();
+  let shown = 2000;
   try {
     saved = await window.settings.save(collect());
     if (mine === saves) fill(saved, since); // a newer save's answer is still to come
-    status.textContent = "Saved.";
+    const problem = Object.values(saved.problems || {})[0];
+    if (problem) shown = 8000;
+    status.textContent = problem || "Saved.";
   } catch (e) {
     status.textContent = `Couldn't save: ${e.message}`;
   }
   clearTimeout(form._t);
-  form._t = setTimeout(() => (status.textContent = ""), 2000);
+  form._t = setTimeout(() => (status.textContent = ""), shown);
 }
 // before the settings have loaded the form is mostly empty: saving it would wipe them
 form.addEventListener("change", () => { if (loaded) save(); else changedEarly = true; });
@@ -90,9 +94,15 @@ function calendarStatus(ev) {
   document.getElementById("calendarStatus").textContent = ev?.error || (ev ? "Next: " + ev.title + " at " + new Date(ev.start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "No upcoming event (or calendar off).");
 }
 window.settings.onCalendarStatus?.(calendarStatus);
+function bridgeStatus(error) {
+  const el = document.getElementById("bridgeStatus");
+  el.textContent = error ? `Not working right now: ${error}. Islet keeps trying.` : "";
+  el.hidden = !error;
+}
+window.settings.onBridgeStatus?.(bridgeStatus);
 const atStart = snapshot();
 window.settings.load().then(s => {
-  calendarStatus(s.calendarState);
+  calendarStatus(s.calendarState); bridgeStatus(s.bridgeError);
   saved = s; fill(s, atStart); drawPet(s); loaded = true;
   if (changedEarly) save();
 });
