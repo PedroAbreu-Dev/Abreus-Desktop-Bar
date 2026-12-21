@@ -14,6 +14,7 @@ const lyrics = require("./lyrics");
 const weather = require("./weather");
 const usage = require("./usage");
 const pomodoro = require("./pomodoro");
+const timerState = require("./timer-state");
 const focusLog = require("./focus-log");
 const { clipHistory } = require("./clip-history");
 const { privateCopy } = require("./clipboard-private");
@@ -931,7 +932,6 @@ ipcMain.handle("snippetFromClipboard", async () => {
 ipcMain.on("openLink", (_, url) => { try { if (/^https?:$/.test(new URL(url).protocol)) shell.openExternal(url); } catch {} });
 
 // ---- timer tool: the same timers as the tray menu ----
-ipcMain.on("timerStart", (_, min) => { if (min === "pomodoro") startPomodoro(); else if (Number.isFinite(min) && min >= 0 && min <= 600) setTimer(min); });
 ipcMain.on("stopwatchToggle", () => toggleStopwatch());
 ipcMain.on("openSettings", () => openSettings());
 
@@ -1198,9 +1198,9 @@ let timerEnd = 0, timerDone, timerLabel = "Timer", pomo = null, phaseId = 0; // 
 let focusSession = null, phaseStart = 0;
 const focusPath = () => path.join(app.getPath("userData"), "focus.json");
 function readFocus() { try { return focusLog.clean(JSON.parse(fs.readFileSync(focusPath(), "utf8"))); } catch { return { days: {} }; } }
-function logFocus(minutes, round) {
+function logFocus(minutes, round, day = new Date()) {
   if (minutes < 1 && !round) return;
-  const log = focusLog.add(readFocus(), minutes, round);
+  const log = focusLog.add(readFocus(), minutes, round, day);
   try { fs.writeFileSync(focusPath() + ".tmp", JSON.stringify(log)); fs.renameSync(focusPath() + ".tmp", focusPath()); } catch {}
   if (focusSession) { focusSession.min += Math.round(minutes); if (round) focusSession.rounds++; }
 }
@@ -1213,15 +1213,43 @@ function endFocusSession() {
   if (line) send("focusEvent", { kind: "summary", body: line, stats: focusStats() });
   focusSession = null;
 }
-function runTimer(min, label) {
-  timerEnd = min ? Date.now() + min * 60000 : 0;
-  phaseStart = min ? Date.now() : 0;
+// timers survive a restart or an update (#374): written on every change, read once at startup
+const timersPath = () => path.join(app.getPath("userData"), "timers.json");
+function saveTimers() {
+  const state = { end: timerEnd, label: timerLabel, phaseStart, pomo, session: focusSession, stopwatchStart };
+  try { fs.writeFileSync(timersPath() + ".tmp", JSON.stringify(state)); fs.renameSync(timersPath() + ".tmp", timersPath()); } catch (e) { console.warn("timers", e.message); }
+}
+let finishedWhileClosed = null;
+function restoreTimers() {
+  let raw = null;
+  try { raw = JSON.parse(fs.readFileSync(timersPath(), "utf8")); } catch {}
+  const { running, finished, stopwatchStart: watch } = timerState.restore(raw, Date.now());
+  stopwatchStart = watch;
+  if (running) { pomo = running.pomo; focusSession = running.session; return runTimer(0, running.label, running); }
+  // a Pomodoro phase that ended meanwhile counts, but the next one doesn't start by itself
+  if (finished?.pomo?.phase === "focus") logFocus(finished.pomo.min, true, new Date(finished.end));
+  finishedWhileClosed = finished;
+  saveTimers(); // so it is announced and logged only once
+}
+// once the page can show it
+function announceFinished() {
+  if (!finishedWhileClosed) return;
+  send("timerDone", { id: ++phaseId, label: finishedWhileClosed.label });
+  finishedWhileClosed = null;
+}
+// `resume` carries on with the deadline of a timer from before a restart
+function runTimer(min, label, resume = null) {
+  const now = Date.now();
+  timerEnd = resume ? resume.end : min ? now + min * 60000 : 0;
+  phaseStart = resume ? resume.phaseStart : min ? now : 0;
   timerLabel = label;
-  focusDnd = pomodoro.wantsDnd(pomo, config.focusDnd && min);
+  focusDnd = pomodoro.wantsDnd(pomo, config.focusDnd && timerEnd);
+  saveTimers();
   sendDnd();
+  flushMissed(!!timerEnd && pomo?.phase === "focus"); // GitHub waits for the round even without Do Not Disturb
   send("timerLabel", timerLabel); send("timer", timerEnd); buildMenu();
   clearTimeout(timerDone);
-  if (!min) return;
+  if (!timerEnd) return;
   // main alone decides that a phase finished and says so once, with an id; the page never infers it from the deadline
   timerDone = setTimeout(() => {
     const id = ++phaseId;
@@ -1234,17 +1262,24 @@ function runTimer(min, label) {
         : { id, kind: "focus", title: "Break's over", body: `${pomo.label} starts now, ${pomo.min} min.`, stats: focusStats() });
       runTimer(pomo.min, pomo.label);
     }
-    else { const label = timerLabel; timerEnd = 0; send("timer", 0); send("timerDone", { id, label }); buildMenu(); }
-  }, min * 60000);
+    else { const label = timerLabel; timerEnd = 0; saveTimers(); send("timer", 0); send("timerDone", { id, label }); flushMissed(); buildMenu(); }
+  }, timerEnd - now);
 }
-function setTimer(min) { endFocusSession(); pomo = null; runTimer(min, "Timer"); }
+function setTimer(min, label = "Timer") { endFocusSession(); pomo = null; runTimer(min, label); }
 function startPomodoro() { endFocusSession(); focusSession = { rounds: 0, min: 0 }; pomo = pomodoro.next(null); runTimer(pomo.min, pomo.label); }
+// from the Timer tool: any whole number of minutes up to 10 hours, with an optional label (#372)
+ipcMain.on("timerStart", (_, min, label) => {
+  if (min === "pomodoro") return startPomodoro();
+  if (!Number.isInteger(min) || min < 0 || min > 600) return;
+  setTimer(min, (typeof label === "string" && label.replace(/\s+/g, " ").trim().slice(0, 24)) || "Timer");
+});
 ipcMain.handle("focusStats", focusStats);
 
 // ---- stopwatch ----
 let stopwatchStart = 0;
 function toggleStopwatch() {
   stopwatchStart = stopwatchStart ? 0 : Date.now();
+  saveTimers();
   send("stopwatch", stopwatchStart); buildMenu();
 }
 
@@ -1355,6 +1390,7 @@ app.whenReady().then(() => {
   createWindow();
   startBridge();
   makeTray();
+  restoreTimers();
   if (welcomePending) openWelcome();
   startUpdates();
   helpers.start();
@@ -1369,7 +1405,7 @@ app.whenReady().then(() => {
   win.webContents.on("did-finish-load", () => {
     if (lastSystem) send("system", lastSystem);
     sendPower();
-    iconFor = null; lastMediaLine = ""; readClaude({ force: true }); refreshSpotifyExtras(); send("timerLabel", timerLabel); send("timer", timerEnd); send("stopwatch", stopwatchStart); sendDnd(true); send("shelf", shelf); sendTheme(); lyricsNow.resend();
+    iconFor = null; lastMediaLine = ""; readClaude({ force: true }); refreshSpotifyExtras(); send("timerLabel", timerLabel); send("timer", timerEnd); send("stopwatch", stopwatchStart); announceFinished(); sendDnd(true); send("shelf", shelf); sendTheme(); lyricsNow.resend();
     sendClips();
     if (!welcomePending && config.searchShortcutVersion !== 1) { send("searchDone", "Search now uses Ctrl+Alt+Space; Alt+Space stays with Windows."); config.searchShortcutVersion = 1; saveConfig(); }
     send("devices", btDevices);

@@ -1447,6 +1447,11 @@ $("timerChips").onclick = e => {
   if (b.id === "swBtn") window.bridge.stopwatchToggle();
   else window.bridge.timerStart(b.dataset.min === "pomodoro" ? "pomodoro" : Number(b.dataset.min));
 };
+$("timerCustom").onsubmit = e => {
+  e.preventDefault(); // the browser has checked 1 to 600
+  window.bridge.timerStart(Number($("timerMin").value), $("timerName").value);
+  e.target.reset();
+};
 
 // Focus Mode 2.0 (#226): break reminders, the session summary and today's focus time
 function drawFocusStats(line) {

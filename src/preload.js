@@ -57,7 +57,7 @@ contextBridge.exposeInMainWorld("bridge", {
   obsRec: () => ipcRenderer.invoke("obsRec"),
   recControl: (action, proc) => ipcRenderer.invoke("recControl", action, proc),
   onOpenPanel: on("openPanel"),
-  timerStart: min => ipcRenderer.send("timerStart", min),
+  timerStart: (min, label) => ipcRenderer.send("timerStart", min, label),
   stopwatchToggle: () => ipcRenderer.send("stopwatchToggle"),
   openSettings: () => ipcRenderer.send("openSettings"),
   sysStats: () => ipcRenderer.invoke("sysStats"),
