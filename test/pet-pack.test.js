@@ -50,6 +50,18 @@ test("bad packs are refused with a readable reason", () => {
   assert.strictEqual(loadPack(os.tmpdir(), ""), null);
 });
 
+test("non-Latin pet ids get distinct, stable, safe folder names", () => {
+  const cat = safeId("ねこ"), dog = safeId("Пёс");
+  assert.notStrictEqual(cat, dog);
+  assert.notStrictEqual(cat, "pet");
+  assert.match(cat, /^[a-z0-9-]+$/);
+  assert.match(dog, /^[a-z0-9-]+$/);
+  assert.strictEqual(safeId("ねこ"), cat);   // same id, same folder
+  assert.strictEqual(safeId(cat), cat);      // the stored id maps to itself
+  assert.strictEqual(safeId("my_pet"), "my-pet"); // ASCII ids are unchanged
+  assert.strictEqual(safeId("Pokémon"), "pok-mon"); // accented Latin ids are unchanged (no hash)
+});
+
 test("moods map to sprite rows and frames step at 8 fps", () => {
   assert.deepStrictEqual(frameAt("idle", 0, 9), { x: 0, y: 0 });
   assert.deepStrictEqual(frameAt("code", 125, 9), { x: (1 / 7) * 100, y: 87.5 }); // running row 7, frame 1
