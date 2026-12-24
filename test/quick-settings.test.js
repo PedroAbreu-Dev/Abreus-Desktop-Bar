@@ -74,3 +74,31 @@ test("quick settings know the lid tile", () => {
   assert.strictEqual(state(null, null, true).lid, true);
   assert.strictEqual(state(null, null).lid, null);
 });
+
+test("Lid awake is restored on the power plan it changed (#327)", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lid-"));
+  const A = "381b4222-f694-41f0-9685-ff5bb260df2e", B = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c";
+  const plans = { [A]: 1, [B]: 2 }; let current = A;
+  const run = async a => {
+    const plan = a[1] === "SCHEME_CURRENT" ? current : a[1];
+    if (a[0] === "/setacvalueindex") plans[plan] = +a[4];
+    return a[0] === "/qh" ? `Power Scheme GUID: ${plan}  (Plan)\n  Subgroup GUID: 4f971e89-eebd-4455-a8de-9e59040e7347\n 0x0000000${plans[plan]}\n 0x00000001` : "";
+  };
+  const lid = create(dir, run);
+  assert.strictEqual(await lid.turnOn(), true);
+  current = B;
+  // a restart after a crash reads the plan from the file
+  await create(dir, run).turnOff();
+  assert.deepStrictEqual(plans, { [A]: 1, [B]: 2 });
+  // on again after switching plans: the old plan gets its value back, the new one is changed
+  current = A; await lid.turnOn(); current = B;
+  assert.strictEqual(await lid.isOn(), false);
+  assert.strictEqual(await lid.turnOn(), true);
+  assert.deepStrictEqual(plans, { [A]: 1, [B]: 0 });
+  await lid.turnOff();
+  assert.deepStrictEqual(plans, { [A]: 1, [B]: 2 });
+  // a file from an older version has no plan: the current one is used, as before
+  fs.writeFileSync(path.join(dir, "lid-awake.json"), '{"ac":3}');
+  await lid.turnOff();
+  assert.strictEqual(plans[B], 3);
+});

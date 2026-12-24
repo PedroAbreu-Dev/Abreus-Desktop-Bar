@@ -178,7 +178,30 @@ function meetingLink(text) {
   return null;
 }
 
-function nextEvent(ics, now = new Date()) {
+// what someone pasted as their calendar link: a full link, "" when the field was cleared, or
+// null when it can't be one. Quotes around it go, and a missing https:// is added.
+function cleanLink(text) {
+  let s = String(text || "").replace(/^[\s"'<]+|[\s"'>]+$/g, "").replace(/^webcals?:/i, "https:");
+  if (!s) return "";
+  if (!/^https?:\/\//i.test(s)) {
+    if (!/^[\w-]+(\.[\w-]+)+(:\d+)?\//.test(s)) return null; // without a scheme it must look like host.name/path
+    s = "https://" + s;
+  }
+  return !/\s/.test(s) && URL.canParse(s) ? s : null;
+}
+
+// the address of the person whose calendar this is: in Google's link, or as the calendar's
+// name. "" when neither says, and then no event counts as declined.
+function ownerOf(ics, url = "") {
+  let fromUrl = "";
+  try { fromUrl = decodeURIComponent(new URL(url).pathname.match(/\/ical\/([^/]+)\//)?.[1] || ""); } catch {}
+  const name = props(unfold(ics), "X-WR-CALNAME")[0]?.value || "";
+  return ([fromUrl, name].find(v => /^[^\s@]+@[^\s@]+$/.test(v)) || "").toLowerCase();
+}
+const declined = (body, owner) => !!owner && props(body, "ATTENDEE").some(a =>
+  a.value.replace(/^mailto:/i, "").toLowerCase() === owner && /;PARTSTAT="?DECLINED"?(;|$)/i.test(a.prop));
+
+function nextEvent(ics, now = new Date(), owner = "") {
   const events = unfold(ics).split("BEGIN:VEVENT").slice(1).map(block => {
     const body = block.split("END:VEVENT")[0];
     const get = name => props(body, name)[0] || null;
@@ -191,7 +214,7 @@ function nextEvent(ics, now = new Date()) {
   const earliest = new Date(now.getTime() - 10 * 60000); // keep Join available for late arrivals
   let best = null;
   for (const { body, get, uid, rid } of events) {
-    if (/^CANCELLED$/i.test(get("STATUS")?.value || "")) continue;
+    if (/^CANCELLED$/i.test(get("STATUS")?.value || "") || declined(body, owner)) continue;
     const ds = get("DTSTART");
     if (!ds) continue;
     const first = parseTime(ds.prop, ds.value);
@@ -228,11 +251,11 @@ function poll(url, onEvent) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const text = await r.text();
       if (!/^BEGIN:VCALENDAR\s*$/mi.test(text)) throw new Error('The response is not an iCalendar feed');
-      if (gen === generation) onEvent(nextEvent(text));
+      if (gen === generation) onEvent(nextEvent(text, new Date(), ownerOf(text, url)));
     } catch (e) { if (gen === generation) onEvent({ error: "Couldn't read the calendar link: " + e.message }); }
   };
   run();
   timer = setInterval(run, 5 * 60 * 1000);
 }
 
-module.exports = { poll, nextEvent, meetingLink, isMeetingUrl };
+module.exports = { poll, nextEvent, ownerOf, cleanLink, meetingLink, isMeetingUrl };

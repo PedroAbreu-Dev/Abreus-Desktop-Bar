@@ -99,3 +99,29 @@ END:VEVENT`;
 
   assert.strictEqual(nextEvent(event, now).title, "Literal \\n");
 });
+
+test("an event its calendar's owner declined isn't the next meeting (#356)", () => {
+  const { ownerOf } = require("../src/calendar");
+  const feed = (mine, extra = "") => ["BEGIN:VCALENDAR", extra, "BEGIN:VEVENT", "DTSTART:20261028T100000Z", "SUMMARY:Declined",
+    "ATTENDEE;CUTYPE=INDIVIDUAL;PARTSTAT=ACCEPTED;CN=Boss:mailto:boss@example.com",
+    "ATTENDEE;CUTYPE=INDIVIDUAL;PARTSTAT=" + mine + ";CN=\"Me: myself\";X-NUM-GUESTS=0:mailto:Me@Example.com",
+    "END:VEVENT", "BEGIN:VEVENT", "DTSTART:20261028T110000Z", "SUMMARY:Later", "END:VEVENT", "END:VCALENDAR"].filter(Boolean).join("\r\n");
+  assert.strictEqual(nextEvent(feed("DECLINED"), now, "me@example.com").title, "Later");
+  assert.strictEqual(nextEvent(feed("ACCEPTED"), now, "me@example.com").title, "Declined");
+  // someone else declining doesn't hide the meeting
+  assert.strictEqual(nextEvent(feed("DECLINED"), now, "boss@example.com").title, "Declined");
+  // the owner comes from Google's address, else from the calendar's name
+  assert.strictEqual(ownerOf("", "https://calendar.google.com/calendar/ical/Me%40example.com/private-1/basic.ics"), "me@example.com");
+  assert.strictEqual(ownerOf(feed("DECLINED", "X-WR-CALNAME:me@example.com"), "https://example.com/a.ics"), "me@example.com");
+  assert.strictEqual(ownerOf(feed("DECLINED", "X-WR-CALNAME:Work"), "https://example.com/%E0%A4%A.ics"), "");
+});
+
+test("a pasted calendar link is cleaned up, or refused (#334)", () => {
+  const { cleanLink } = require("../src/calendar");
+  assert.strictEqual(cleanLink("calendar.google.com/calendar/ical/x/basic.ics"), "https://calendar.google.com/calendar/ical/x/basic.ics");
+  assert.strictEqual(cleanLink(' "https://example.com/a.ics" '), "https://example.com/a.ics");
+  assert.strictEqual(cleanLink("webcal://example.com/a.ics"), "https://example.com/a.ics");
+  assert.strictEqual(cleanLink("http://intranet/a.ics"), "http://intranet/a.ics");
+  assert.strictEqual(cleanLink("  "), ""); // cleared on purpose
+  for (const bad of ["my calendar", "calendar", "file:///c:/a.ics", "javascript:alert(1)", "https://"]) assert.strictEqual(cleanLink(bad), null, bad);
+});

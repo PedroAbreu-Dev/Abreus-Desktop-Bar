@@ -18,7 +18,7 @@ A Dynamic-Island-style pill at the top of your screen for **music**, **Claude Co
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square"></a>
 <img alt="Windows 10 / 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=flat-square&logo=windows11&logoColor=white">
 <img alt="Electron 45" src="https://img.shields.io/badge/Electron-45-47848f?style=flat-square&logo=electron&logoColor=white">
-<img alt="501 tests passing" src="https://img.shields.io/badge/tests-501%20passing-34c759?style=flat-square">
+<img alt="528 tests passing" src="https://img.shields.io/badge/tests-528%20passing-34c759?style=flat-square">
 
 <sub>Featured on <a href="https://makerroster.com/products/islet">MakerRoster</a> · <a href="https://www.sideprojectors.com/project/115638/islet-dynamic-island-for-windows">SideProjectors</a></sub>
 
@@ -86,12 +86,12 @@ The open notch, left to right: **agent sessions** → **music** → **time and b
 <details>
 <summary><b>Recent fixes and polish</b></summary>
 
-- Calendar Join links stay available for ten minutes after a meeting starts. Calendar failures are shown in Settings. Weather tooltips label wind speed (mph with Fahrenheit, km/h with Celsius), and identify cached or stale forecasts.
+- Calendar Join links stay available for ten minutes after a meeting starts. Meetings you declined are skipped when the feed says whose calendar it is, as Google's does. A calendar link without `https://` gets it added, and text that isn't a link is refused instead of clearing the old one. Calendar failures are shown in Settings. Weather tooltips label wind speed (mph with Fahrenheit, km/h with Celsius), and identify cached or stale forecasts.
 - Clipboard history honours password-manager privacy markers. Each row has a keyboard-accessible Pin/Unpin button; its pressed state is exposed to assistive technology.
 - The shelf holds the newest 12 items and reports when older entries are removed; the original files stay on disk. Entries on disconnected drives remain until the drive returns. ZIP actions include hidden files and folders and remove incomplete output on errors or timeout.
 - Search now uses Ctrl+Alt+Space for existing and new users, leaving Alt+Space available to Windows. Settings includes separate GitHub notification and live-activity switches; each applies without a restart. Text edits save while typing and flush before Settings closes.
-- Notes are saved as you type and flushed before closing. Dev > Ports asks for a second click before ending a process tree, with a Cancel button. Do Not Disturb suppresses informational Islet pop-ups; low-battery warnings and permission cards stay available. A revoked Spotify refresh token clears the session and asks you to reconnect. Agent hooks include Claude Code PowerShell activity.
-- Phone drop prefers physical Wi-Fi/Ethernet over known virtual adapters, with a virtual-only fallback. A reload in the same tab keeps its session key in sessionStorage; if tab storage is unavailable, rescan the QR code. The key remains out of HTTP requests.
+- Notes are saved as you type and flushed before closing. Dev > Ports asks for a second click before ending a process tree, with a Cancel button. Do Not Disturb suppresses informational Islet pop-ups; low-battery warnings and permission cards stay available. A revoked Spotify refresh token clears the session and asks you to reconnect. Agent hooks include Claude Code PowerShell activity. The tray and Settings say so when another program holds the port the hooks use. GitHub activity held back by Do Not Disturb or a focus round is counted in the summary afterwards.
+- Phone drop prefers physical Wi-Fi/Ethernet over known virtual adapters, with a virtual-only fallback. A reload in the same tab keeps its session key in sessionStorage; if tab storage is unavailable, rescan the QR code. The key remains out of HTTP requests. Files over 2 GB are named as too large instead of being sent.
 
 </details>
 
@@ -149,7 +149,7 @@ The open notch, left to right: **agent sessions** → **music** → **time and b
 - Weather by city (Open-Meteo, no API key)
 - The next event from a private calendar (ICS) link
 - Browser download progress
-- Timer, Pomodoro and stopwatch, started from the tray
+- Timer (any length up to 10 hours, with a label), Pomodoro and stopwatch, from the tray or the Timer tool; they carry on after a restart or update
 - Volume, brightness and microphone-mute HUD
 
 </td>

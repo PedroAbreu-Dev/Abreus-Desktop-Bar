@@ -124,10 +124,10 @@
         <ul class="clocks" id="clockList"></ul>
       </section>
       <section class="panel" id="timerPanel" hidden aria-label="Timer and focus">
-        <header><b>Timer and focus</b><span class="dsub" id="timerSub">Pick a length</span></header>
+        <header><b>Timer and focus</b><span class="fstats" id="focusStats"></span><span class="dsub" id="timerSub">Pick a length</span></header>
         <div class="tbig"><strong id="timerBig">0:00</strong><small id="timerWhat">No timer running</small></div>
         <div class="chips" id="timerChips"><button data-min="5">5 min</button><button data-min="15">15 min</button><button data-min="25">25 min</button><button data-min="50">50 min</button><button data-min="pomodoro">Pomodoro</button><button data-min="0">Cancel</button><button id="swBtn">Stopwatch</button></div>
-        <p class="fstats" id="focusStats"></p>
+        <form class="ladd" id="timerCustom"><input id="timerMin" type="number" min="1" max="600" step="1" required placeholder="Minutes" aria-label="Minutes, 1 to 600"><input id="timerName" type="text" maxlength="24" placeholder="Label (optional)" autocomplete="off" aria-label="Timer label"><button class="link">Start</button></form>
       </section>
       <section class="panel" id="colorPanel" hidden aria-label="Colour picker">
         <header><b>Colour picker</b><button id="colorPick">Pick from screen</button></header>
