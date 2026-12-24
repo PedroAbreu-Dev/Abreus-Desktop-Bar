@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        directory: ['.', landing, launch-film]
+        directory: ['.', landing]
     defaults:
       run:
         working-directory: ${{ matrix.directory }}

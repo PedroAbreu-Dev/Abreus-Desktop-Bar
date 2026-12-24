@@ -13,3 +13,6 @@ landing/public/
 
 # personal files kept out of the repo (music, audit shots, logs)
 local/
+
+# Local-only launch film and Remotion project
+/launch-film/
