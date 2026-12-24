@@ -21,10 +21,13 @@ function parseGit(text) {
     } else if (line.startsWith("1 ") || line.startsWith("2 ")) {
       const parts = line.split(" ");
       const xy = parts[1];
-      // type 2 (rename) ends with "new<TAB>old"; keep the new name
-      const rest = line.startsWith("1 ") ? parts.slice(8).join(" ").split("\t")[0] : nulDelimited ? (records[++i] || parts.slice(9).join(" ")).split("\t")[0] : parts.slice(9).join(" ").split("\t")[0];
+      // Type 2 has a separate source record with -z; always keep the destination.
+      const rename = line.startsWith("2 ");
+      const names = parts.slice(rename ? 9 : 8).join(" ");
+      const rest = nulDelimited ? names : names.split("\t")[0];
+      if (rename && nulDelimited) i++; // consume the source path
       out.files.push({ code: xy.replace(/\./g, "").slice(0, 1) || "M", file: rest });
-    } else if (line.startsWith("u ")) out.files.push({ code: "U", file: parts.slice(10).join(" ").split("\t")[0] });
+    } else if (line.startsWith("u ")) out.files.push({ code: "U", file: line.split(" ").slice(10).join(" ") });
     else if (line.startsWith("? ")) out.files.push({ code: "?", file: line.slice(2) });
   }
   if (out.branch === "(detached)") out.branch = "detached";
