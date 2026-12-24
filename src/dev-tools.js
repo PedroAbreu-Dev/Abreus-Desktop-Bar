@@ -34,7 +34,7 @@ const DEV_PORT = p => (p >= 3000 && p <= 9999) || p === 80 || p === 443 || p ===
 function parseNetstat(text) {
   const seen = new Map();
   for (const line of String(text || "").split(/\r?\n/)) {
-    const m = line.trim().match(/^TCP\s+\S*?[:.](\d+)\s+\S+\s+LISTENING\s+(\d+)$/i);
+    const m = line.trim().match(/^TCP\s+\S*?[:.](\d+)\s+(?:0\.0\.0\.0:0|\[::\]:0)\s+\S+\s+(\d+)$/i);
     if (!m) continue;
     const port = +m[1], pid = +m[2];
     if (pid > 4 && DEV_PORT(port) && !seen.has(port)) seen.set(port, { port, pid });
