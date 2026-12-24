@@ -13,8 +13,17 @@ const IMAGE = /\.(webp|png)$/i;
 const MAX_ENTRIES = 64;
 const MAX_UNZIPPED = 64 * 1024 * 1024;
 
-// a pet id that is safe as a folder name
-const safeId = s => String(s || "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "pet";
+// a pet id that is safe as a folder name. An id with characters outside ASCII and Latin script
+// (Japanese, Cyrillic, Tamil...) keeps a short hash of the whole id, so such names don't all
+// collapse to "pet" and overwrite each other. Accented Latin ids such as "Café" keep their old
+// folder name. The slug is cut to 50 first so the result (at most 59 chars) maps to itself again.
+const safeId = s => {
+  const raw = String(s || "");
+  const slug = raw.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
+  if (!/[^\x00-\x7f\p{Script=Latin}]/u.test(raw)) return slug.slice(0, 60) || "pet";
+  const hash = require("crypto").createHash("sha256").update(raw, "utf8").digest("hex").slice(0, 8);
+  return (slug.slice(0, 50).replace(/-+$/, "") || "pet") + "-" + hash;
+};
 
 // PNG and WebP keep their size in the first bytes; anything else is refused
 function imageSize(buf) {
