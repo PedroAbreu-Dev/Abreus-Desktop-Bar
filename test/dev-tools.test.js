@@ -35,12 +35,13 @@ test("ports: dev listeners only, one per port, with process names", () => {
     "  Proto  Local Address          Foreign Address        State           PID",
     "  TCP    0.0.0.0:135            0.0.0.0:0              LISTENING       1100",
     "  TCP    0.0.0.0:3000           0.0.0.0:0              LISTENING       4242",
+    "  TCP    0.0.0.0:3001           0.0.0.0:0              ABHÖREN         4243",
     "  TCP    [::]:3000              [::]:0                 LISTENING       4242",
     "  TCP    127.0.0.1:5173         0.0.0.0:0              LISTENING       5151",
     "  TCP    127.0.0.1:5173         127.0.0.1:50000        ESTABLISHED     5151",
     "  TCP    0.0.0.0:8080           0.0.0.0:0              LISTENING       4",
   ].join("\r\n");
-  assert.deepEqual(dev.parseNetstat(net), [{ port: 3000, pid: 4242 }, { port: 5173, pid: 5151 }]);
+  assert.deepEqual(dev.parseNetstat(net), [{ port: 3000, pid: 4242 }, { port: 3001, pid: 4243 }, { port: 5173, pid: 5151 }]);
   const names = dev.parseTasklist('"node.exe","4242","Console","1","50,000 K"\r\n"vite.exe","5151","Console","1","1 K"');
   assert.equal(names.get(4242), "node.exe");
   assert.equal(names.get(5151), "vite.exe");
