@@ -18,7 +18,7 @@ function describe(code, day) {
 
 async function locate(city) {
   if (place?.query === city) return place;
-  const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?${new URLSearchParams({ name: city, count: 1 })}`);
+  const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?${new URLSearchParams({ name: city, count: 1 })}`, { signal: AbortSignal.timeout(10000) });
   if (!r.ok) throw new Error("Location lookup: HTTP " + r.status);
   const hit = (await r.json()).results?.[0];
   place = hit ? { query: city, name: hit.name, lat: hit.latitude, lon: hit.longitude } : null;
@@ -45,7 +45,7 @@ function poll(city, unit, onWeather) {
       const p = await locate(city);
       if (!p) return publish({ error: `Couldn't find "${city}". Check weatherCity in settings.` });
       const q = new URLSearchParams({ latitude: p.lat, longitude: p.lon, current: "temperature_2m,weather_code,is_day,relative_humidity_2m,wind_speed_10m", hourly: "temperature_2m,weather_code,is_day", daily: "weather_code,temperature_2m_max,temperature_2m_min", forecast_days: 5, timezone: "auto", temperature_unit: unit === "F" ? "fahrenheit" : "celsius", wind_speed_unit: unit === "F" ? "mph" : "kmh" });
-      const r = await fetch(`https://api.open-meteo.com/v1/forecast?${q}`);
+      const r = await fetch(`https://api.open-meteo.com/v1/forecast?${q}`, { signal: AbortSignal.timeout(10000) });
       if (!r.ok) throw new Error("Forecast: HTTP " + r.status);
       const data = await r.json(), c = data.current;
       if (!c || !Number.isFinite(c.temperature_2m)) throw new Error("Invalid weather response");
