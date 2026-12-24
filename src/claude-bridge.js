@@ -86,7 +86,8 @@ function buildEvent(e) {
   return { ...base, state: r.ok ? "pass" : "fail", label: build.label(k, r), passed: r.passed, failed: r.failed };
 }
 
-function start({ onStatus, onPermission, onPermissionGone, onBuild, permissionWait }) {
+// onState gets "" once the bridge listens, or why it can't
+function start({ onStatus, onPermission, onPermissionGone, onBuild, onState, permissionWait }) {
   const token = hookAuth.ensureToken();
   if (!token) return false;
   if (permissionWait) waitMs = permissionWait;
@@ -140,8 +141,16 @@ function start({ onStatus, onPermission, onPermissionGone, onBuild, permissionWa
       onPermission({ id, session: e.session, agent: e.agent === "codex" ? "codex" : "claude", project: e.cwd ? path.resolve(e.cwd) : "", tool: e.tool, detail });
     });
   });
-  server.on("error", err => console.warn("claude bridge", err.message));
-  server.listen(PORT, "127.0.0.1");
+  // the port is fixed, so another program or another Windows user's Islet can hold it: say so,
+  // and keep trying, since it may let go (#349)
+  const listen = () => server.listen(PORT, "127.0.0.1");
+  server.on("listening", () => onState?.(""));
+  server.on("error", err => {
+    console.warn("claude bridge", err.message);
+    onState?.(err.code === "EADDRINUSE" ? `port ${PORT} is in use by another program` : err.message);
+    setTimeout(listen, 30000).unref?.();
+  });
+  listen();
   return true;
 }
 

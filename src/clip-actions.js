@@ -9,6 +9,13 @@ const words = t => t.replace(/([\p{Ll}\p{N}])(\p{Lu})/gu, "$1 $2").split(/[^\p{L
 const cap = w => { const [c, ...rest] = w; return c.toUpperCase() + rest.join(""); };
 // a case action that would leave nothing (only symbols) is not offered
 const joined = (t, f) => { const r = f(words(t)); return r ? r : null; };
+// Words with a capital after their first letter (NASA, iPhone, McDonald) are left as they are (#324),
+// unless the whole text is in capitals. Small words (a, of, the) are capitalised like any other.
+function titleCase(t) {
+  const mixed = /\p{Ll}/u.test(t);
+  const base = mixed ? t.replace(/[\p{L}\p{M}\p{N}'’]+/gu, w => (/\p{L}.*\p{Lu}/u.test(w) ? w : w.toLowerCase())) : t.toLowerCase();
+  return base.replace(/(^|[\s\-(["]|(?<![\p{L}\p{M}\p{N}])')(\p{L})(?![\p{L}\p{M}\p{N}'’]*\p{Lu})/gu, (_, a, b) => a + b.toUpperCase());
+}
 const lines = t => t.split(/\r?\n/);
 // The final newline terminates the last line; it is not an extra empty item.
 // Reuse the first line ending when joining the transformed list.
@@ -58,7 +65,7 @@ const ACTIONS = [
   { id: "oneLine", label: "One line", when: t => /\n/.test(t), run: t => t.replace(/\s+/g, " ").trim() },
   { id: "upper", label: "UPPER", when: t => !isUrl(t), run: t => t.toUpperCase() },
   { id: "lower", label: "lower", when: t => !isUrl(t), run: t => t.toLowerCase() },
-  { id: "title", label: "Title Case", when: t => !isUrl(t), run: t => t.toLowerCase().replace(/(^|[\s\-(["]|(?<![\p{L}\p{M}\p{N}])')(\p{L})/gu, (_, a, b) => a + b.toUpperCase()) },
+  { id: "title", label: "Title Case", when: t => !isUrl(t), run: titleCase },
   { id: "camel", label: "camelCase", when: t => t.length <= 200 && !isUrl(t), run: t => joined(t, ws => ws.map((w, i) => i ? cap(w) : w).join("")) },
   { id: "snake", label: "snake_case", when: t => t.length <= 200 && !isUrl(t), run: t => joined(t, ws => ws.join("_")) },
   { id: "kebab", label: "kebab-case", when: t => t.length <= 200 && !isUrl(t), run: t => joined(t, ws => ws.join("-")) },

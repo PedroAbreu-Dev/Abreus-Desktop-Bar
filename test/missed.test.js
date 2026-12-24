@@ -16,3 +16,9 @@ test("one notification reads in the singular; no app name still counts", () => {
   m.add("");
   assert.strictEqual(m.take().text, "1 notification from An app");
 });
+
+test("several at once count together (#343)", () => {
+  const m = missedLog();
+  m.add("GitHub", 3); m.add("Teams");
+  assert.strictEqual(m.take().text, "4 notifications from GitHub, Teams");
+});

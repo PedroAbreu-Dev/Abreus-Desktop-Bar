@@ -14,6 +14,7 @@ const lyrics = require("./lyrics");
 const weather = require("./weather");
 const usage = require("./usage");
 const pomodoro = require("./pomodoro");
+const timerState = require("./timer-state");
 const focusLog = require("./focus-log");
 const { clipHistory } = require("./clip-history");
 const { privateCopy } = require("./clipboard-private");
@@ -476,8 +477,16 @@ function readClaude({ force = false, full = false } = {}) {
   return claudeRun;
 }
 ipcMain.on("permissionAnswer", (_, id, decision) => bridge.answer(id, decision, gone => send("permissionGone", gone)));
+let bridgeError = "";
+function setBridgeError(msg) {
+  if (msg === bridgeError) return;
+  bridgeError = msg;
+  if (tray) buildMenu();
+  if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send("bridgeStatus", bridgeError);
+}
 function startBridge() {
   const started = bridge.start({
+    onState: setBridgeError,
     // a session we don't know yet (new or resumed transcript) needs a full walk to be found
     onStatus: session => readClaude({ force: true, full: !bridge.codex.has(session) && ![...transcriptCandidates].some(p => path.basename(p, ".jsonl") === session) }),
     onPermission: p => send("permission", p),
@@ -485,7 +494,7 @@ function startBridge() {
     onBuild: b => send("build", b),
     permissionWait: () => Number(config.permissionWaitSeconds ?? 8) * 1000,
   });
-  if (!started) { console.warn("hook bridge disabled: couldn't secure its authentication token"); return; }
+  if (!started) { console.warn("hook bridge disabled: couldn't secure its authentication token"); setBridgeError("couldn't secure its authentication token"); return; }
   if (welcomePending) return; // the welcome window asks first
   // hooks are installed once automatically; the tray item can remove them
   const flag = path.join(app.getPath("userData"), "hooks-set");
@@ -568,10 +577,18 @@ function sendDnd(force) {
   const on = dndActive();
   if (force || on !== lastDnd) {
     // turning off: one line about what came in meanwhile
-    if (lastDnd && !on) { const m = missed.take(); if (m) send("dndSummary", m); }
+    if (lastDnd && !on) flushMissed();
     lastDnd = on; send("dnd", on); if (tray) buildMenu();
   }
 }
+// what was held back, unless it is still being held back
+function flushMissed(focusing = false) {
+  if (focusing || dndActive()) return;
+  const m = missed.take();
+  if (m) send("dndSummary", m);
+}
+// GitHub items the notch kept quiet for Do Not Disturb or a focus round (#343)
+ipcMain.on("heldGithub", (_, n) => { if (Number.isInteger(n) && n > 0 && n <= 1000) missed.add("GitHub", n); });
 ipcMain.on("toggleDnd", toggleDnd);
 
 // ---- clipboard history: last 20 copied texts in memory, plus pinned ones kept in userData/clip-pins.json ----
@@ -915,7 +932,6 @@ ipcMain.handle("snippetFromClipboard", async () => {
 ipcMain.on("openLink", (_, url) => { try { if (/^https?:$/.test(new URL(url).protocol)) shell.openExternal(url); } catch {} });
 
 // ---- timer tool: the same timers as the tray menu ----
-ipcMain.on("timerStart", (_, min) => { if (min === "pomodoro") startPomodoro(); else if (Number.isFinite(min) && min >= 0 && min <= 600) setTimer(min); });
 ipcMain.on("stopwatchToggle", () => toggleStopwatch());
 ipcMain.on("openSettings", () => openSettings());
 
@@ -953,7 +969,7 @@ function openSettings() {
 }
 let calendarState = null;
 function publishCalendar(ev) { calendarState = ev; send("calendar", ev); if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send("calendarStatus", ev); }
-const settingsView = () => ({ ...config, calendarState, hooks: bridge.installed(), login: login(), petName: loadPet(config.customPet)?.name || "" });
+const settingsView = () => ({ ...config, calendarState, hooks: bridge.installed(), bridgeError, login: login(), petName: loadPet(config.customPet)?.name || "" });
 // custom pet: pick a Codex Pets pack (.zip or pet.json) the user downloaded; it is checked and copied into userData/pets
 ipcMain.handle("settings:pickPet", async () => {
   const r = await dialog.showOpenDialog(settingsWin, { title: "Choose a pet", properties: ["openFile"], filters: [{ name: "Pet (zip or pet.json)", extensions: ["zip", "json"] }] });
@@ -985,6 +1001,7 @@ function saveSettings(v) {
   // only known keys, each checked; the form can't write anything else
   const str = (x, max = 2000) => (typeof x === "string" ? x.trim().slice(0, max) : "");
   const time = x => (clock(x) ? x : "");
+  const calendarLink = calendar.cleanLink(str(v.calendarIcsUrl)); // null: not a link, so the old one stays
   const next = {
     ...config,
     size: ["compact", "normal", "large"].includes(v.size) ? v.size : "normal",
@@ -996,7 +1013,7 @@ function saveSettings(v) {
     permissionWaitSeconds: Math.min(24, Math.max(0, Math.round(Number(v.permissionWaitSeconds) || 0))),
     lyrics: !!v.lyrics, spotifyClientId: str(v.spotifyClientId, 100),
     weatherCity: str(v.weatherCity, 100), weatherUnit: v.weatherUnit === "F" ? "F" : "C",
-    calendarIcsUrl: /^(https?|webcal):\/\//i.test(str(v.calendarIcsUrl)) ? str(v.calendarIcsUrl).replace(/^webcal:/i, "https:") : "",
+    calendarIcsUrl: calendarLink ?? config.calendarIcsUrl,
     downloadsFolder: str(v.downloadsFolder, 500), clipboardHistory: !!v.clipboardHistory, volumeHud: !!v.volumeHud, focusDnd: !!v.focusDnd, universalSearch: !!v.universalSearch,
     screenshotShelf: !!v.screenshotShelf, agentUpdates: !!v.agentUpdates,
   };
@@ -1008,7 +1025,7 @@ function saveSettings(v) {
   // a hooks file Islet can't read is reported in the settings window ("Couldn't save: …")
   if (!!v.hooks !== bridge.installed()) { try { v.hooks ? bridge.install() : bridge.uninstall(); } finally { buildMenu(); } }
   buildMenu();
-  return settingsView();
+  return { ...settingsView(), ...(calendarLink === null && { problems: { calendarIcsUrl: "That isn't a calendar link, so the previous one was kept. The rest is saved." } }) };
 }
 ipcMain.handle("settings:save", (_, v) => saveSettings(v));
 ipcMain.on("settings:saveSync", (e, v) => { try { saveSettings(v); e.returnValue = { ok: true }; } catch (err) { e.returnValue = { ok: false, error: err.message }; } });
@@ -1181,9 +1198,9 @@ let timerEnd = 0, timerDone, timerLabel = "Timer", pomo = null, phaseId = 0; // 
 let focusSession = null, phaseStart = 0;
 const focusPath = () => path.join(app.getPath("userData"), "focus.json");
 function readFocus() { try { return focusLog.clean(JSON.parse(fs.readFileSync(focusPath(), "utf8"))); } catch { return { days: {} }; } }
-function logFocus(minutes, round) {
+function logFocus(minutes, round, day = new Date()) {
   if (minutes < 1 && !round) return;
-  const log = focusLog.add(readFocus(), minutes, round);
+  const log = focusLog.add(readFocus(), minutes, round, day);
   try { fs.writeFileSync(focusPath() + ".tmp", JSON.stringify(log)); fs.renameSync(focusPath() + ".tmp", focusPath()); } catch {}
   if (focusSession) { focusSession.min += Math.round(minutes); if (round) focusSession.rounds++; }
 }
@@ -1196,15 +1213,43 @@ function endFocusSession() {
   if (line) send("focusEvent", { kind: "summary", body: line, stats: focusStats() });
   focusSession = null;
 }
-function runTimer(min, label) {
-  timerEnd = min ? Date.now() + min * 60000 : 0;
-  phaseStart = min ? Date.now() : 0;
+// timers survive a restart or an update (#374): written on every change, read once at startup
+const timersPath = () => path.join(app.getPath("userData"), "timers.json");
+function saveTimers() {
+  const state = { end: timerEnd, label: timerLabel, phaseStart, pomo, session: focusSession, stopwatchStart };
+  try { fs.writeFileSync(timersPath() + ".tmp", JSON.stringify(state)); fs.renameSync(timersPath() + ".tmp", timersPath()); } catch (e) { console.warn("timers", e.message); }
+}
+let finishedWhileClosed = null;
+function restoreTimers() {
+  let raw = null;
+  try { raw = JSON.parse(fs.readFileSync(timersPath(), "utf8")); } catch {}
+  const { running, finished, stopwatchStart: watch } = timerState.restore(raw, Date.now());
+  stopwatchStart = watch;
+  if (running) { pomo = running.pomo; focusSession = running.session; return runTimer(0, running.label, running); }
+  // a Pomodoro phase that ended meanwhile counts, but the next one doesn't start by itself
+  if (finished?.pomo?.phase === "focus") logFocus(finished.pomo.min, true, new Date(finished.end));
+  finishedWhileClosed = finished;
+  saveTimers(); // so it is announced and logged only once
+}
+// once the page can show it
+function announceFinished() {
+  if (!finishedWhileClosed) return;
+  send("timerDone", { id: ++phaseId, label: finishedWhileClosed.label });
+  finishedWhileClosed = null;
+}
+// `resume` carries on with the deadline of a timer from before a restart
+function runTimer(min, label, resume = null) {
+  const now = Date.now();
+  timerEnd = resume ? resume.end : min ? now + min * 60000 : 0;
+  phaseStart = resume ? resume.phaseStart : min ? now : 0;
   timerLabel = label;
-  focusDnd = pomodoro.wantsDnd(pomo, config.focusDnd && min);
+  focusDnd = pomodoro.wantsDnd(pomo, config.focusDnd && timerEnd);
+  saveTimers();
   sendDnd();
+  flushMissed(!!timerEnd && pomo?.phase === "focus"); // GitHub waits for the round even without Do Not Disturb
   send("timerLabel", timerLabel); send("timer", timerEnd); buildMenu();
   clearTimeout(timerDone);
-  if (!min) return;
+  if (!timerEnd) return;
   // main alone decides that a phase finished and says so once, with an id; the page never infers it from the deadline
   timerDone = setTimeout(() => {
     const id = ++phaseId;
@@ -1217,17 +1262,24 @@ function runTimer(min, label) {
         : { id, kind: "focus", title: "Break's over", body: `${pomo.label} starts now, ${pomo.min} min.`, stats: focusStats() });
       runTimer(pomo.min, pomo.label);
     }
-    else { const label = timerLabel; timerEnd = 0; send("timer", 0); send("timerDone", { id, label }); buildMenu(); }
-  }, min * 60000);
+    else { const label = timerLabel; timerEnd = 0; saveTimers(); send("timer", 0); send("timerDone", { id, label }); flushMissed(); buildMenu(); }
+  }, timerEnd - now);
 }
-function setTimer(min) { endFocusSession(); pomo = null; runTimer(min, "Timer"); }
+function setTimer(min, label = "Timer") { endFocusSession(); pomo = null; runTimer(min, label); }
 function startPomodoro() { endFocusSession(); focusSession = { rounds: 0, min: 0 }; pomo = pomodoro.next(null); runTimer(pomo.min, pomo.label); }
+// from the Timer tool: any whole number of minutes up to 10 hours, with an optional label (#372)
+ipcMain.on("timerStart", (_, min, label) => {
+  if (min === "pomodoro") return startPomodoro();
+  if (!Number.isInteger(min) || min < 0 || min > 600) return;
+  setTimer(min, (typeof label === "string" && label.replace(/\s+/g, " ").trim().slice(0, 24)) || "Timer");
+});
 ipcMain.handle("focusStats", focusStats);
 
 // ---- stopwatch ----
 let stopwatchStart = 0;
 function toggleStopwatch() {
   stopwatchStart = stopwatchStart ? 0 : Date.now();
+  saveTimers();
   send("stopwatch", stopwatchStart); buildMenu();
 }
 
@@ -1301,6 +1353,7 @@ function buildMenu() {
       label: "Connect to Claude Code and Codex", type: "checkbox", checked: bridge.installed(),
       click: () => { try { bridge.installed() ? bridge.uninstall() : bridge.install(); } catch (e) { dialog.showErrorBox("Islet couldn't change the hooks", e.message); } buildMenu(); },
     },
+    ...(bridgeError && bridge.installed() ? [{ label: `No agent status: ${bridgeError}`, enabled: false }] : []),
     { label: "Do Not Disturb", type: "checkbox", checked: dndActive(), click: toggleDnd },
     { label: "Show notifications", type: "checkbox", checked: config.notifications, click: () => { config.notifications = !config.notifications; saveConfig(); applyBanners(); } },
     ...(bannersMissed ? [{ label: `Windows banners still on for ${bannersMissed} apps (registry write blocked)`, enabled: false }] : []),
@@ -1337,6 +1390,7 @@ app.whenReady().then(() => {
   createWindow();
   startBridge();
   makeTray();
+  restoreTimers();
   if (welcomePending) openWelcome();
   startUpdates();
   helpers.start();
@@ -1351,7 +1405,7 @@ app.whenReady().then(() => {
   win.webContents.on("did-finish-load", () => {
     if (lastSystem) send("system", lastSystem);
     sendPower();
-    iconFor = null; lastMediaLine = ""; readClaude({ force: true }); refreshSpotifyExtras(); send("timerLabel", timerLabel); send("timer", timerEnd); send("stopwatch", stopwatchStart); sendDnd(true); send("shelf", shelf); sendTheme(); lyricsNow.resend();
+    iconFor = null; lastMediaLine = ""; readClaude({ force: true }); refreshSpotifyExtras(); send("timerLabel", timerLabel); send("timer", timerEnd); send("stopwatch", stopwatchStart); announceFinished(); sendDnd(true); send("shelf", shelf); sendTheme(); lyricsNow.resend();
     sendClips();
     if (!welcomePending && config.searchShortcutVersion !== 1) { send("searchDone", "Search now uses Ctrl+Alt+Space; Alt+Space stays with Windows."); config.searchShortcutVersion = 1; saveConfig(); }
     send("devices", btDevices);

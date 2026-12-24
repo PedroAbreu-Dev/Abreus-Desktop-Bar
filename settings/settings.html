@@ -65,6 +65,7 @@
   <section id="agents">
     <h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>Claude Code and Codex</h2>
     <label class="row"><span>Connect to Claude Code and Codex (status; Allow / Deny for Claude)</span><input type="checkbox" name="hooks"></label>
+    <p id="bridgeStatus" role="status" hidden></p>
     <label class="row"><span>Wait for Allow / Deny in the notch (seconds)</span><input type="number" name="permissionWaitSeconds" min="0" max="24" step="1"></label>
     <p class="hint">Claude Code holds its own terminal prompt while Islet waits. 0 never holds it, and the card isn't shown.</p>
   </section>
