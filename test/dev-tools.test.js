@@ -30,6 +30,15 @@ test("git: branch, ahead/behind and changed files", () => {
   assert.deepEqual(dev.parseGit(""), { branch: "", ahead: 0, behind: 0, files: [] });
 });
 
+test("git: NUL-delimited status keeps non-ASCII and spaced filenames", () => {
+  const out = ["# branch.head main", "? café.txt", "? file with space.txt", "2 R. N... 100644 100644 100644 ddd eee R100 new name.txt\0old name.txt"].join("\0") + "\0";
+  assert.deepEqual(dev.parseGit(out).files, [
+    { code: "?", file: "café.txt" },
+    { code: "?", file: "file with space.txt" },
+    { code: "R", file: "new name.txt" },
+  ]);
+});
+
 test("ports: dev listeners only, one per port, with process names", () => {
   const net = [
     "  Proto  Local Address          Foreign Address        State           PID",
@@ -176,3 +185,8 @@ test("Stop requires confirmation and Cancel disarms it (#344)", async () => {
   cancel.onclick();await kill.onclick();assert.deepStrictEqual(calls,[]);
   await kill.onclick();assert.deepStrictEqual(calls,[77]);
 });
+
+ test("git: conflict records and tabs in NUL paths remain intact", () => {
+  assert.deepEqual(dev.parseGit("u UU N... 100644 100644 100644 100644 aaa bbb ccc conflict.txt\0").files, [{code:"U",file:"conflict.txt"}]);
+  assert.deepEqual(dev.parseGit("1 .M N... 100644 100644 100644 aaa bbb tab\tname.txt\0").files, [{code:"M",file:"tab\tname.txt"}]);
+ });

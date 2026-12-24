@@ -6,10 +6,14 @@ const path = require("path");
 const { json: prettyJson } = require("./clip-actions");
 
 // ---- git ----
-// `git status --porcelain=v2 --branch` -> { branch, ahead, behind, files: [{ code, file }] }
+// `git status --porcelain=v2 --branch -z` -> { branch, ahead, behind, files: [{ code, file }] }
 function parseGit(text) {
   const out = { branch: "", ahead: 0, behind: 0, files: [] };
-  for (const line of String(text || "").split(/\r?\n/)) {
+  const raw = String(text || "");
+  const nulDelimited = raw.includes("\0");
+  const records = nulDelimited ? raw.split("\0") : raw.split(/\r?\n/);
+  for (let i = 0; i < records.length; i++) {
+    const line = records[i];
     if (line.startsWith("# branch.head ")) out.branch = line.slice(14);
     else if (line.startsWith("# branch.ab ")) {
       const m = line.match(/\+(\d+) -(\d+)/);
@@ -17,8 +21,11 @@ function parseGit(text) {
     } else if (line.startsWith("1 ") || line.startsWith("2 ")) {
       const parts = line.split(" ");
       const xy = parts[1];
-      // type 2 (rename) ends with "new<TAB>old"; keep the new name
-      const rest = parts.slice(line.startsWith("1 ") ? 8 : 9).join(" ").split("\t")[0];
+      // Type 2 has a separate source record with -z; always keep the destination.
+      const rename = line.startsWith("2 ");
+      const names = parts.slice(rename ? 9 : 8).join(" ");
+      const rest = nulDelimited ? names : names.split("\t")[0];
+      if (rename && nulDelimited) i++; // consume the source path
       out.files.push({ code: xy.replace(/\./g, "").slice(0, 1) || "M", file: rest });
     } else if (line.startsWith("u ")) out.files.push({ code: "U", file: line.split(" ").slice(10).join(" ") });
     else if (line.startsWith("? ")) out.files.push({ code: "?", file: line.slice(2) });
