@@ -142,3 +142,20 @@ test("blank or unknown permission input falls back to the agent UI", () => {
   assert.strictEqual(res.writableEnded, true);
   assert.deepStrictEqual(permissions, []);
 });
+
+test("a taken port is reported and tried again (#349)", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const realCreate = http.createServer, server = new EventEmitter(), states = [];
+  let listens = 0;
+  server.listen = () => { listens++; };
+  http.createServer = () => server;
+  delete require.cache[require.resolve("../src/claude-bridge")];
+  try { require("../src/claude-bridge").start({ onStatus() {}, onPermission() {}, onPermissionGone() {}, onState: s => states.push(s) }); }
+  finally { http.createServer = realCreate; }
+  server.emit("error", Object.assign(new Error("listen EADDRINUSE"), { code: "EADDRINUSE" }));
+  assert.match(states[0], /port 47321 is in use/i);
+  t.mock.timers.tick(30000);
+  assert.strictEqual(listens, 2);
+  server.emit("listening");
+  assert.strictEqual(states[1], "");
+});

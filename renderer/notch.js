@@ -359,6 +359,7 @@ $("like").onclick = () => {
 };
 // scroll over the music side: Spotify's own volume, not the system's
 $("music").addEventListener("wheel", e => {
+  if (e.target.closest(".panel")) return;
   e.preventDefault();
   if (canChangeVolume()) window.bridge.volume(e.deltaY < 0 ? 0.05 : -0.05);
 }, { passive: false });
@@ -453,7 +454,9 @@ const GH_ICON = { run: NOTE_ICONS.run, pr: NOTE_ICONS.pr, deploy: NOTE_ICONS.dep
 const GH_WORD = { pass: "passed", fail: "failed", cancel: "cancelled", skip: "skipped" };
 window.bridge.onGhLive(({ live, finished }) => {
   ghLive = live;
-  if (!dndOn && !focusing()) for (const a of finished.filter(x => x.state !== "skip").slice(0, 3)) {
+  const news = finished.filter(x => x.state !== "skip"), quiet = dndOn || focusing();
+  if (quiet && news.length) window.bridge.heldGithub(news.length); // told in the summary afterwards (#343)
+  if (!quiet) for (const a of news.slice(0, 3)) {
     const ok = a.state === "pass";
     toast({ app: "GitHub", svg: a.kind === "run" && ok ? NOTE_ICONS.passed : a.kind === "run" && a.state === "fail" ? NOTE_ICONS.failed : GH_ICON[a.kind] || NOTE_ICONS.github, color: ok ? "#1f883d" : a.state === "fail" ? "#cf222e" : "#57606a",
       title: a.kind === "pr" ? a.label : `${a.label} ${GH_WORD[a.state]}`, body: `${a.detail ? a.detail + " · " : ""}${a.repo}`, open: a.url, ms: 7000 });
@@ -1237,9 +1240,13 @@ OPENED.searchPanel = () => { $("searchInput").value = ""; searchHits = []; searc
 window.bridge.onSearchDone(msg => toast({ hud: "search", app: "Search", svg: hudSvg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'), color: "#3a3a3c", title: msg, ms: 1800 }));
 
 let clipItems = [];
-function drawClips() {
-  const q = $("clipSearch").value.trim().toLowerCase();
-  const shown = clipItems.filter(c => !q || c.text.toLowerCase().includes(q));
+let clipSeq = 0;
+// The search runs in main over the full stored text; only the latest request is drawn
+async function drawClips() {
+  const q = $("clipSearch").value.trim();
+  const seq = ++clipSeq;
+  const shown = q ? await window.bridge.searchClips(q) : clipItems;
+  if (seq !== clipSeq) return;
   $("clipEmpty").hidden = clipItems.length > 0;
   $("clipList").replaceChildren(...shown.map(({ text, pin, id }) => {
     const li = document.createElement("li"), b = document.createElement("button");
@@ -1441,6 +1448,11 @@ $("timerChips").onclick = e => {
   if (b.id === "swBtn") window.bridge.stopwatchToggle();
   else window.bridge.timerStart(b.dataset.min === "pomodoro" ? "pomodoro" : Number(b.dataset.min));
 };
+$("timerCustom").onsubmit = e => {
+  e.preventDefault(); // the browser has checked 1 to 600
+  window.bridge.timerStart(Number($("timerMin").value), $("timerName").value);
+  e.target.reset();
+};
 
 // Focus Mode 2.0 (#226): break reminders, the session summary and today's focus time
 function drawFocusStats(line) {
@@ -1610,7 +1622,7 @@ for (const b of document.querySelectorAll(".dock button")) {
 // the search palette picked one of Islet's tools
 window.bridge.onOpenPanel(id => { if (PANELS.includes(id)) { setOpen(true); showPanel(id, false); } });
 window.bridge.onGithub(list => {
-  if (dndOn || focusing()) return; // Do Not Disturb and focus rounds keep GitHub quiet
+  if (dndOn || focusing()) return window.bridge.heldGithub(list.length); // Do Not Disturb and focus rounds keep GitHub quiet
   for (const n of list.slice(0, 3)) toast({ app: "GitHub", svg: NOTE_ICONS.github, color: "#24292f", title: n.title, body: `${n.reason} · ${n.repo}`, open: n.url, ms: 7000 });
 });
 

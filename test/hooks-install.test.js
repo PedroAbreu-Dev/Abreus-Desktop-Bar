@@ -38,6 +38,39 @@ test("a bad Codex file stops the install before Claude's file is written", () =>
   });
 });
 
+test("a write that fails part-way leaves settings.json intact", () => {
+  const original = JSON.stringify({ model: "x" }, null, 2);
+  withHome({ ".claude/settings.json": original }, (bridge, read) => {
+    const realWrite = fs.writeFileSync;
+    // simulate a crash after part of the file is written
+    fs.writeFileSync = (file, data, ...rest) => {
+      if (String(file).includes("settings.json")) { realWrite(file, String(data).slice(0, 5), ...rest); throw new Error("simulated power loss"); }
+      return realWrite(file, data, ...rest);
+    };
+    try { assert.throws(() => bridge.install(), /simulated power loss/); }
+    finally { fs.writeFileSync = realWrite; }
+    assert.strictEqual(read(".claude/settings.json"), original);
+  });
+});
+
+test("settings.json stays a symlink and the file it points to is updated", t => {
+  withHome({ ".dotfiles/settings.json": JSON.stringify({ model: "x" }) }, (bridge, read) => {
+    const home = os.homedir();
+    fs.mkdirSync(path.join(home, ".claude"), { recursive: true });
+    try {
+      fs.symlinkSync(path.join(home, ".dotfiles", "settings.json"), path.join(home, ".claude", "settings.json"));
+    } catch (e) {
+      // Windows without Developer Mode or admin rights can't create symlinks
+      if (e.code === "EPERM") return t.skip("this machine can't create symlinks");
+      throw e;
+    }
+    bridge.install();
+    assert.ok(fs.lstatSync(path.join(home, ".claude", "settings.json")).isSymbolicLink());
+    assert.ok(bridge.installed());
+    assert.ok(read(".dotfiles/settings.json").includes("islet-hook.js"));
+  });
+});
+
 test("uninstall leaves an invalid file unchanged", () => {
   withHome({ ".claude/settings.json": "{invalid" }, (bridge, read) => {
     assert.throws(() => bridge.uninstall());

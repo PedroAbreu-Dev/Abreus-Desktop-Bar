@@ -44,7 +44,7 @@ for (const alreadyClosed of [false, true]) {
         headers: { "content-length": "100", "x-islet-nonce": nonce, "x-islet-proof": pd.proof(url.hash.slice(1), nonce, "POST", target) },
         pipe() {}, unpipe() {},
       });
-      const res = { writeHead() {}, end() {} };
+      const res = Object.assign(new EventEmitter(), { writeHead() {}, end() {} });
       handler(req, res);
       req.emit("aborted");
       req.emit("error", new Error("connection reset"));

@@ -102,3 +102,29 @@ test("ZIP includes a hidden file and folder and preserves the top folder (#302)"
     const single=await fa.run(path.join(src,".env"),"zip"); assert.ok(fs.existsSync(single));
   } finally { fs.rmSync(dir,{recursive:true,force:true}); }
 });
+
+test("a sideways phone photo comes out upright (#330)", { skip: process.platform !== "win32" }, async () => {
+  const fs = require("fs"), os = require("os"), zlib = require("zlib");
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "fa-"));
+  try {
+    // 32x16, left half red and right half blue
+    const W = 32, H = 16, bmp = Buffer.alloc(54 + W * H * 3); bmp.write("BM"); bmp.writeUInt32LE(bmp.length, 2); bmp.writeUInt32LE(54, 10); bmp.writeUInt32LE(40, 14);
+    bmp.writeInt32LE(W, 18); bmp.writeInt32LE(H, 22); bmp.writeUInt16LE(1, 26); bmp.writeUInt16LE(24, 28);
+    for (let i = 0; i < W * H; i++) bmp[54 + i * 3 + (i % W < W / 2 ? 2 : 0)] = 255; // stored as BGR
+    fs.writeFileSync(path.join(d, "a.bmp"), bmp);
+    const jpg = fs.readFileSync(await fa.run(path.join(d, "a.bmp"), "jpg"));
+    // the same photo with EXIF orientation 6 (turn 90 degrees clockwise to view)
+    const tiff = Buffer.from("4d4d002a00000008" + "0001" + "011200030000000100060000" + "00000000", "hex");
+    const body = Buffer.concat([Buffer.from("Exif\0\0", "latin1"), tiff]), head = Buffer.from([0xff, 0xe1, 0, body.length + 2]);
+    const src = path.join(d, "phone.jpg");
+    fs.writeFileSync(src, Buffer.concat([jpg.subarray(0, 2), head, body, jpg.subarray(2)]));
+    const png = fs.readFileSync(await fa.run(src, "png"));
+    assert.deepStrictEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [H, W]);
+    const data = [];
+    for (let at = 8; at < png.length;) { const n = png.readUInt32BE(at); if (png.toString("latin1", at + 4, at + 8) === "IDAT") data.push(png.subarray(at + 8, at + 8 + n)); at += n + 12; }
+    const [, r, , b] = zlib.inflateSync(Buffer.concat(data)); // first pixel, after the row's filter byte
+    assert.ok(r > 200 && b < 60, `the red half is on top, got r=${r} b=${b}`);
+    const half = fs.readFileSync(await fa.run(src, "smaller"));
+    assert.ok(!half.includes("Exif"), "no orientation tag is left to turn it again");
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});

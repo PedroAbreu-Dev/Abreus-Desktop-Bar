@@ -3,7 +3,7 @@
 // Pure functions, so they're tested without a running agent.
 
 const TEST = /\b(npm|pnpm|yarn|bun)\s+(run\s+)?test\b|\bnode\s+--test\b|\b(jest|vitest|mocha|ava|pytest|tox|phpunit|rspec)\b|\bcargo\s+(test|nextest)\b|\bgo\s+test\b|\bdotnet\s+test\b|\b(mvn|gradlew?)\b.*\btest\b|\bpython3?\s+-m\s+(pytest|unittest)\b|\bctest\b/i;
-const BUILD = /\b(npm|pnpm|yarn|bun)\s+(run\s+)?build\b|\bcargo\s+(build|check|clippy)\b|\bgo\s+build\b|\bdotnet\s+build\b|\b(tsc|webpack|vite\s+build|next\s+build|make|cmake\s+--build|msbuild|gradlew?\s+(build|assemble))\b|\bmvn\b.*\b(package|compile|install)\b/i;
+const BUILD = /\b(npm|pnpm|yarn|bun)\s+(run\s+)?build\b|\bcargo\s+(build|check|clippy)\b|\bgo\s+build\b|\bdotnet\s+build\b|\b(tsc|webpack|vite\s+build|next\s+build|cmake\s+--build|msbuild|gradlew?\s+(build|assemble))\b|(?:^\s*|[;&|]\s*)make\b|\bmvn\b.*\b(package|compile|install)\b/i;
 
 function kind(command) {
   if (typeof command !== "string" || !command.trim()) return "";

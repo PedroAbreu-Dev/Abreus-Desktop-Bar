@@ -134,10 +134,25 @@ test("search reads notes and snippets once and updates memory only after success
   assert.throws(()=>context.api.storeNotes("fail")); assert.strictEqual(context.api.notesValue(),"new");
 });
 test("closing search releases keyboard focus and the default hotkey leaves Alt+Space free (#316, #332)", () => {
-  const handlers={}, keys=[], context={ipcMain:{on:(n,f)=>handlers[n]=f},win:{isDestroyed:()=>false,blur:()=>keys.push("blur"),setIgnoreMouseEvents(){},show(){},focus(){}},send(){},config:{universalSearch:true},globalShortcut:{register:k=>{keys.push(k);return true;},unregister(){}},console};
+  const handlers={}, keys=[], context={ipcMain:{on:(n,f)=>handlers[n]=f},win:{isDestroyed:()=>false,blur:()=>keys.push("blur"),setIgnoreMouseEvents(){},show(){},focus(){}},send(){},config:{universalSearch:true},tray:null,globalShortcut:{register:k=>{keys.push(k);return true;},unregister(){}},console};
   const start=source.indexOf("let searchFocused = false"),end=source.indexOf("// ---- file shelf:",start);
   vm.runInNewContext(source.slice(start,end)+'; openSearch(); applySearchHotkey();',context);
   handlers.closeSearch(); assert.deepStrictEqual(keys,["Control+Alt+Space","blur"]);
+});
+test("a hotkey another app already owns is recorded so the tray can list it (#361)", () => {
+  const context={globalShortcut:{register:k=>k!=="Control+Alt+N"},console:{warn(){}}};
+  const start=source.indexOf("const failedHotkeys"),end=source.indexOf("let searchKey = false;",start);
+  vm.runInNewContext(source.slice(start,end)+'; globalThis.api={failedHotkeys,registerHotkey}',context);
+  context.api.registerHotkey("Control+Alt+N",()=>{}); context.api.registerHotkey("Control+Alt+M",()=>{});
+  assert.deepStrictEqual([...context.api.failedHotkeys],["Control+Alt+N"]);
+});
+test("enabling search later rebuilds the tray when its hotkey is taken (#361)", () => {
+  let rebuilds=0; const context={globalShortcut:{register:()=>false,unregister(){}},console:{warn(){}},openSearch(){},config:{universalSearch:false},tray:{},buildMenu(){rebuilds++;}};
+  const start=source.indexOf("const failedHotkeys"),end=source.indexOf("// ---- file shelf:",start);
+  vm.runInNewContext(source.slice(start,end)+'; globalThis.api={failedHotkeys,applySearchHotkey}',context);
+  context.api.applySearchHotkey(); assert.strictEqual(rebuilds,1);
+  context.config.universalSearch=true; context.api.applySearchHotkey();
+  assert.strictEqual(rebuilds,2); assert.deepStrictEqual([...context.api.failedHotkeys],["Control+Alt+Space"]);
 });
 test("Enter waits for the current search and preserves an existing arrow selection (#315)", async () => {
   const renderer=fs.readFileSync(path.join(__dirname,"../renderer/notch.js"),"utf8"), requests=[], opened=[];

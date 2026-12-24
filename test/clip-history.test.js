@@ -11,6 +11,15 @@ test("newest first, duplicates move to the front, capped at max", () => {
   assert.deepStrictEqual(h.view().map(v => v.text), ["c", "d", "b"]);
 });
 
+test("search matches the full text, not only the 160-character preview", () => {
+  const h = clipHistory();
+  h.add("lorem ipsum ".repeat(40) + "needleword end");
+  h.add("other");
+  assert.strictEqual(h.view("needleword").length, 1);
+  assert.strictEqual(h.view("NEEDLEWORD")[0].text.length, 160);
+  assert.strictEqual(h.view("").length, 2);
+});
+
 test("pinned items stay on top, survive Clear and don't count toward max", () => {
   const h = clipHistory({ max: 2 });
   h.add("a"); h.add("b");
