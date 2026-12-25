@@ -27,6 +27,8 @@ No formato **MacBook**, clique no robô à esquerda de `</>` ou abra **Ferrament
 
 **Consumo** compara os sete dias do calendário local, incluindo hoje. Clique em um dia para ver os detalhes e em **Ver 7 dias** para voltar. O total soma entrada e saída, incluindo gravações de cache. As leituras de cache aparecem em uma coluna separada. O histórico reflete apenas os registros disponíveis neste computador e pode ser parcial. Ele não permite calcular o valor da fatura nem quantas mensagens ainda cabem no plano.
 
+A primeira leitura pode levar alguns segundos. A barra processa os arquivos em segundo plano e mantém os contadores em memória para as próximas consultas. Enquanto o painel estiver aberto, os dados locais são atualizados a cada minuto. Use o botão de atualizar para consultar novamente os limites disponíveis.
+
 ![Histórico diário e detalhamento por agente com dados simulados](docs/ai-usage.jpg)
 
 **Sessões** mostra a atividade dos últimos 30 minutos quando a integração está ligada. As sessões que aguardam sua resposta aparecem primeiro. Clique no nome de um projeto para abrir a pasta, quando disponível.

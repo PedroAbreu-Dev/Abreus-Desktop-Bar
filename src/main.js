@@ -439,9 +439,8 @@ function readSession(t, entries) {
   return { id: t.p, agent: "claude", project: cwd ? path.basename(cwd) : "Claude", cwd, status, actions, time: actions[0].time, context: usage.contextOf(entries) };
 }
 // ---- plan limits and usage for the AI coding panel ----
-const { localReader } = require("./ai-metrics");
-const readClaudeUsage = localReader(projectsDir, "claude");
-const readCodexUsage = localReader(path.join(os.homedir(), ".codex", "sessions"), "codex");
+const { usageReader } = require("./ai-reader");
+const aiReader = usageReader(projectsDir, path.join(os.homedir(), ".codex", "sessions"));
 // Uses the login Claude Code already keeps; the token only ever goes to api.anthropic.com.
 // Never refreshed here: an expired token just means no percentages until Claude Code renews it.
 let planCache = { at: 0, v: null };
@@ -456,15 +455,9 @@ async function claudePlan() {
   } catch { planCache.v = null; }
   return planCache.v;
 }
-let readingUsage = null;
 ipcMain.handle("aiLimits", async (event, localOnly) => {
   if (event.sender !== win?.webContents) return null;
-  if (!readingUsage) {
-    const now = Date.now();
-    readingUsage = Promise.all([readClaudeUsage(now).catch(() => null), readCodexUsage(now).catch(() => null)])
-      .finally(() => { readingUsage = null; });
-  }
-  const [[claude, codex], plan] = await Promise.all([readingUsage, localOnly ? planCache.v : claudePlan()]);
+  const [[claude, codex], plan] = await Promise.all([aiReader.read(), localOnly ? planCache.v : claudePlan()]);
   return {
     claude: claude && { ...claude, plan: plan && { ...plan, at: planCache.at } },
     codex, checked: Date.now(), connected: hooksOn(), bridgeError: !!bridgeError,

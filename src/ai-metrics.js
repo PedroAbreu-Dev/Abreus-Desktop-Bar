@@ -8,43 +8,48 @@ const count = n => Number.isSafeInteger(n) && n >= 0 ? n : 0;
 const modelName = s => typeof s === "string" && /^[\w.:/-]{1,95}$/.test(s) ? s : "";
 const total = () => ({ input:0, output:0, cached:0, tokens:0, samples:0 });
 
+function newReport() {
+  return { samples:[], plan:null, model:"", lastTotal:0, partial:false };
+}
 function parseUsage(agent, text) {
-  const samples = [];
-  let plan = null, model = "", lastTotal;
-  for (const line of text.split("\n")) {
-    if (!line.includes('"usage"') && !line.includes('"token_count"') &&
-        !line.includes('"rate_limits"') && !line.includes('"turn_context"')) continue;
-    let e;
-    try { e = JSON.parse(line); } catch { continue; }
-    const at = Date.parse(e?.timestamp);
-    if (!Number.isFinite(at)) continue;
-    if (agent === "claude") {
-      const u = e.type === "assistant" && e.message?.usage;
-      if (!u) continue;
-      const input = count(u.input_tokens) + count(u.cache_creation_input_tokens);
-      const output = count(u.output_tokens), cached = count(u.cache_read_input_tokens);
-      if (input + output + cached) samples.push({ at, id:e.message.id || e.uuid, input, output, cached, model:modelName(e.message.model) });
-      continue;
-    }
-    if (line.includes('"rate_limits"')) {
-      const next = codexLimits(line);
-      if (next && (!plan || next.at >= plan.at)) plan = next;
-    }
-    if (e.type === "turn_context") model = modelName(e.payload?.model) || model;
-    if (e.payload?.type !== "token_count") continue;
-    const info = e.payload.info, u = info?.last_token_usage;
-    if (!u) continue;
-    // Limits may be emitted repeatedly with the same cumulative counter.
-    // Counting the total on each line would greatly overstate consumption.
-    const cumulative = count(info.total_token_usage?.total_tokens);
-    if (cumulative && lastTotal === cumulative) continue;
-    lastTotal = cumulative;
-    const raw = count(u.input_tokens), cached = Math.min(raw, count(u.cached_input_tokens));
-    const output = count(u.output_tokens);
-    if (raw + output) samples.push({ at, input:raw-cached, output, cached, model,
-      id:[at, cumulative, raw, output, cached].join("/") });
+  const report = newReport();
+  for (const line of text.split("\n")) record(agent, line, report);
+  return report;
+}
+
+function record(agent, line, report) {
+  if (agent === "claude" ? !line.includes('"usage"') :
+      !line.includes('"token_count"') && !line.includes('"rate_limits"') && !line.includes('"turn_context"')) return;
+  if (Buffer.isBuffer(line)) line = line.toString("utf8");
+  let e;
+  try { e = JSON.parse(line); } catch { return; }
+  const at = Date.parse(e?.timestamp);
+  if (!Number.isFinite(at)) return;
+  if (agent === "claude") {
+    const u = e.type === "assistant" && e.message?.usage;
+    if (!u) return;
+    const input = count(u.input_tokens) + count(u.cache_creation_input_tokens);
+    const output = count(u.output_tokens), cached = count(u.cache_read_input_tokens);
+    if (input + output + cached) report.samples.push({ at, id:e.message.id || e.uuid, input, output, cached, model:modelName(e.message.model) });
+    return;
   }
-  return { samples, plan };
+  if (line.includes('"rate_limits"')) {
+    const next = codexLimits(line);
+    if (next && (!report.plan || next.at >= report.plan.at)) report.plan = next;
+  }
+  if (e.type === "turn_context") report.model = modelName(e.payload?.model) || report.model;
+  if (e.payload?.type !== "token_count") return;
+  const info = e.payload.info, u = info?.last_token_usage;
+  if (!u) return;
+  // Limits may be emitted repeatedly with the same cumulative counter.
+  // Counting the total on each line would greatly overstate consumption.
+  const cumulative = count(info.total_token_usage?.total_tokens);
+  if (cumulative && report.lastTotal === cumulative) return;
+  report.lastTotal = cumulative;
+  const raw = count(u.input_tokens), cached = Math.min(raw, count(u.cached_input_tokens));
+  const output = count(u.output_tokens);
+  if (raw + output) report.samples.push({ at, input:raw-cached, output, cached, model:report.model,
+    id:[at, cumulative, raw, output, cached].join("/") });
 }
 
 function summarizeUsage(files, now, partial = false) {
@@ -81,9 +86,51 @@ function summarizeUsage(files, now, partial = false) {
   return { days, session, week, plan, model, at:at || null, partial };
 }
 
-// The live session list expires after 30 minutes. Scan independently when the
-// user opens the panel, cache only parsed counters and bound large histories.
-function localReader(root, agent, budget = 96 * 1024 * 1024) {
+// Streaming keeps even multi-GB session histories out of the UI process.
+// Very long lines are generally media attachments. Bound the space for a
+// single record and flag a skipped usage record rather than losing a file.
+const MAX_RECORD = 8 * 1024 * 1024;
+async function scanLog(agent, f, scratch, previous, now) {
+  const append = previous?.ended && previous.ino === f.ino && previous.birth === f.birth &&
+    previous.size < f.size && previous.mtime <= f.mtime;
+  let pos = append ? previous.size : 0;
+  const report = append ? { ...previous.report, samples:previous.report.samples.filter(s => s.at >= now - WEEK) } : newReport();
+  const handle = await fs.open(f.file, "r");
+  let parts = [], length = 0, skip = false, ended = false;
+  function piece(bytes, end) {
+    if (!skip && length + bytes.length > MAX_RECORD) {
+      const head = Buffer.concat([...parts, bytes], 2048).toString("utf8");
+      if (agent === "claude" ? /"type"\s*:\s*"assistant"/.test(head) : /"token_count"|"turn_context"|"rate_limits"/.test(head)) report.partial = true;
+      skip = true;
+      parts = [];
+    }
+    if (!skip) {
+      if (end) record(agent, length ? Buffer.concat([...parts,bytes]) : bytes, report);
+      else if (bytes.length) { parts.push(Buffer.from(bytes)); length += bytes.length; }
+    }
+    if (end) { parts = []; length = 0; skip = false; }
+  }
+  try {
+    while (pos < f.size) {
+      const { bytesRead } = await handle.read(scratch, 0, Math.min(f.size - pos, scratch.length), pos);
+      if (!bytesRead) throw Error("Log truncated during scan");
+      pos += bytesRead;
+      const block = scratch.subarray(0, bytesRead);
+      let start = 0, stop;
+      while ((stop = block.indexOf(10, start)) !== -1) {
+        piece(block.subarray(start, stop), true);
+        start = stop + 1;
+      }
+      ended = start === bytesRead;
+      if (!ended) piece(block.subarray(start), pos === f.size);
+    }
+  } finally { await handle.close(); }
+  return { ...f, ended, report };
+}
+
+// Only reuse counters for a growing file after a complete newline. Re-read
+// replacements and incomplete records, and drop files outside the week.
+function localReader(root, agent, budget = 16 * 1024 ** 3) {
   const cache = new Map();
   return async function read(now = Date.now()) {
     let partial = false;
@@ -97,33 +144,25 @@ function localReader(root, agent, budget = 96 * 1024 * 1024) {
         if (entry.isDirectory()) { await walk(file); continue; }
         if (!entry.isFile() || !entry.name.endsWith(".jsonl")) continue;
         try {
-          const { size, mtimeMs, ino } = await fs.stat(file);
-          if (size && mtimeMs >= now - WEEK) recent.push({ file, size, mtimeMs, ino });
+          const { size, mtimeMs:mtime, ino, birthtimeMs:birth } = await fs.stat(file);
+          if (size && mtime >= now - WEEK) recent.push({ file, size, mtime, ino, birth });
         } catch { partial = true; }
       }
     }
     await walk(root);
-    const keep = new Set(), reports = [];
+    const keep = new Set(), reports = [], scratch = Buffer.allocUnsafe(512 * 1024);
     let remaining = budget;
-    for (const f of recent.sort((a,b) => b.mtimeMs - a.mtimeMs)) {
-      if (!remaining) { partial = true; break; }
-      const bytes = Math.min(remaining, f.size, 24 * 1024 * 1024);
-      remaining -= bytes;
-      if (bytes < f.size) partial = true;
-      const key = [f.mtimeMs, f.size, f.ino, bytes].join("/");
+    for (const f of recent.sort((a,b) => b.mtime - a.mtime)) {
+      if (f.size > remaining) { partial = true; continue; }
+      remaining -= f.size;
       const hit = cache.get(f.file);
-      keep.add(f.file);
-      if (hit?.key === key) { reports.push(hit.report); continue; }
+      const unchanged = hit && hit.mtime === f.mtime && hit.size === f.size && hit.ino === f.ino && hit.birth === f.birth;
       try {
-        const buffer = Buffer.alloc(bytes);
-        const handle = await fs.open(f.file, "r");
-        let read;
-        try { read = await handle.read(buffer, 0, bytes, f.size - bytes); }
-        finally { await handle.close(); }
-        if (read.bytesRead !== bytes) { partial = true; continue; }
-        const report = parseUsage(agent, buffer.toString("utf8"));
-        reports.push(report);
-        cache.set(f.file, { key, report });
+        const next = unchanged ? hit : await scanLog(agent, f, scratch, hit, now);
+        keep.add(f.file);
+        reports.push(next.report);
+        if (next.report.partial) partial = true;
+        cache.set(f.file, next);
       } catch { partial = true; }
     }
     for (const file of cache.keys()) if (!keep.has(file)) cache.delete(file);

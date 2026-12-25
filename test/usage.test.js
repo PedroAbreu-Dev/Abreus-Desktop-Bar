@@ -109,3 +109,49 @@ test("history finds older projects outside the live list, refreshes changed logs
   await fs.unlink(file);
   assert.equal((await recent(now)).week.tokens,0);
 });
+
+async function usageFixture(t) {
+  const fs = require("node:fs/promises"), path = require("node:path"), os = require("node:os");
+  const root = await fs.mkdtemp(path.join(os.tmpdir(),"bar-ai-worker-"));
+  t.after(() => fs.rm(root,{recursive:true,force:true}));
+  const file = path.join(root,"sample.jsonl");
+  const write = async (text, append = false) => {
+    if (append) await fs.appendFile(file, text);
+    else await fs.writeFile(file, text);
+    await fs.utimes(file, new Date(now), new Date(now));
+  };
+  return { root, write };
+}
+test("the usage worker shares reads, follows appends, and replaces counters after truncation", async t => {
+  const { root, write } = await usageFixture(t);
+  const { usageReader } = require("../src/ai-reader");
+  const reader = usageReader(root, root);
+  try {
+    const model = JSON.stringify({type:"turn_context", timestamp:new Date(now-hour).toISOString(),payload:{model:"continuation"}});
+    await write([model, recorded(1000,now-hour), ""].join("\n"));
+    const first = reader.read(now);
+    assert.strictEqual(reader.read(now), first);
+    const [,old] = await first;
+    assert.equal(old.week.tokens,32);
+    await write([recorded(1000,now-200),recorded(1132,now-100),""].join("\n"),true);
+    const [,updated] = await reader.read(now);
+    assert.equal(updated.week.tokens,64);
+    assert.equal(updated.model,"continuation");
+    await write(recorded(100,now));
+    const [,replaced] = await reader.read(now);
+    assert.equal(replaced.week.tokens,32);
+    assert.equal(replaced.model,"");
+  } finally { await reader.close(); }
+});
+test("streaming preserves records across block boundaries, large attachments and a pending last line", async t => {
+  const { root, write } = await usageFixture(t);
+  const read = localReader(root,"claude");
+  const turn = sample(12,now,"long");
+  const data = sample(9,now-hour,"first") + "\n" + JSON.stringify({ type:"user", content:"x".repeat(9*1024*1024) }) + "\n";
+  await write(data + " ".repeat(512*1024-70 - (Buffer.byteLength(data) % (512*1024))) + turn.slice(0,-2));
+  assert.equal((await read(now)).week.tokens,17);
+  await write(turn.slice(-2),true);
+  const result = await read(now);
+  assert.equal(result.week.tokens,37);
+  assert.equal(result.partial,false);
+});
