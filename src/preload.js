@@ -6,7 +6,7 @@ contextBridge.exposeInMainWorld("bridge", {
   desktopAction: action => ipcRenderer.send("desktopAction", action),
   onMedia: on("media"),
   onClaude: on("claude"),
-  aiLimits: () => ipcRenderer.invoke("aiLimits"),
+  aiLimits: (localOnly = false) => ipcRenderer.invoke("aiLimits", localOnly),
   onToggle: on("toggle"),
   onPetScene: on("petScene"),
   onLevels: on("levels"),

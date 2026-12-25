@@ -71,6 +71,7 @@ function bindDesktop() {
     if (!trigger) return;
     const old = trigger; trigger = null;
     center.unmount();
+    if (popup.classList.contains("aiFly")) agentsPanel.close();
     if (popup.classList.contains("devFly")) devPanel.close();
     popup.hidden = true;
     popup.replaceChildren();
@@ -79,6 +80,7 @@ function bindDesktop() {
     sendBox();
   }
   function act(action) {
+    if (action === "aiPanel") return open($("barAi"));
     if (action === "devPanel") return open($("barDev"));
     if (action === "dashPanel") return open($("barControl"));
     close();
@@ -140,6 +142,7 @@ function bindDesktop() {
     row(); row("Central de Controle", "dashPanel");
   }
   function drawMenu(type) {
+    if (type === "ai") return agentsPanel.open(popup, () => close(true));
     if (type === "dev") return devPanel.open(popup, () => close(true));
     if (type === "controls") return center.mount();
     if (type === "calendar") { month = new Date(); return drawCalendar(); }
@@ -179,14 +182,14 @@ function bindDesktop() {
     drawMenu(b.dataset.fly);
     popup.hidden = false;
     const r = b.getBoundingClientRect();
-    const x = b === $("barDev") ? (r.left + r.right - popup.offsetWidth) / 2 : center.active() ? innerWidth - popup.offsetWidth - 10 : r.left > innerWidth / 2 ? r.right - popup.offsetWidth : r.left;
+    const x = ["ai", "dev"].includes(b.dataset.fly) ? (r.left + r.right - popup.offsetWidth) / 2 : center.active() ? innerWidth - popup.offsetWidth - 10 : r.left > innerWidth / 2 ? r.right - popup.offsetWidth : r.left;
     popup.style.left = Math.max(10, Math.min(innerWidth - popup.offsetWidth - 10, x)) + "px";
     sendBox();
   }
   for (const b of bar.querySelectorAll("button")) {
     if (b.dataset.fly) {
       b.setAttribute("aria-expanded", "false");
-      b.onmouseenter = () => { if (trigger && b !== trigger && !center.active() && !popup.classList.contains("devFly") && !["dev","controls"].includes(b.dataset.fly)) open(b); };
+      b.onmouseenter = () => { if (trigger && b !== trigger && !center.active() && !popup.matches(".devFly,.aiFly") && !["ai","dev","controls"].includes(b.dataset.fly)) open(b); };
     }
     b.onclick = () => b.dataset.fly ? open(b) : act(b.dataset.go);
     if (!b.hasAttribute("aria-label") && !b.textContent.trim() && b.title) b.setAttribute("aria-label", b.title);
@@ -220,5 +223,5 @@ function bindDesktop() {
   new MutationObserver(sync).observe(notch, { attributes: true, attributeFilter: ["data-shape", "class"] });
   new ResizeObserver(sendBox).observe(popup);
   clock(); setInterval(clock, 1000); sync();
-  return { openControls: () => open($("barControl")), openDev: () => open($("barDev")) };
+  return { openControls: () => open($("barControl")), openDev: () => open($("barDev")), openAi: () => open($("barAi")) };
 }

@@ -17,6 +17,22 @@ Feche o Islet ou o Pulse pelo menu da bandeja (**Quit**) para liberar os atalhos
 - **Indicadores** dão acesso à Central de Controle, ao volume e à busca. Clique na data para consultar o calendário.
 - **Ctrl + Alt + N** alterna entre expandir, ocultar e mostrar. **Ctrl + Alt + M** move a barra para o próximo monitor.
 
+## Agentes de IA
+
+No formato **MacBook**, clique no robô à esquerda de `</>` ou abra **Ferramentas → Agentes de IA**. O ponto laranja indica que uma sessão está esperando sua resposta.
+
+**Visão geral** mostra os limites de cinco horas e da semana quando disponíveis. A barra representa a parcela usada. Passe o mouse sobre a contagem regressiva para ver o dia e a hora da renovação. Os percentuais vêm da consulta do Claude Code ou do último registro de limites do Codex. Uma leitura ausente ou vencida aparece sinalizada.
+
+![Limites simulados do Claude Code e do Codex](docs/ai-overview.jpg)
+
+**Consumo** compara os sete dias do calendário local, incluindo hoje. Clique em um dia para ver os detalhes e em **Ver 7 dias** para voltar. O total soma entrada e saída, incluindo gravações de cache. As leituras de cache aparecem em uma coluna separada. O histórico reflete apenas os registros disponíveis neste computador e pode ser parcial. Ele não permite calcular o valor da fatura nem quantas mensagens ainda cabem no plano.
+
+![Histórico diário e detalhamento por agente com dados simulados](docs/ai-usage.jpg)
+
+**Sessões** mostra a atividade dos últimos 30 minutos quando a integração está ligada. As sessões que aguardam sua resposta aparecem primeiro. Clique no nome de um projeto para abrir a pasta, quando disponível.
+
+![Projetos e sessões simuladas com um pedido de atenção](docs/ai-sessions.jpg)
+
 ## Dev
 
 No formato **MacBook**, abra o ícone `</>` à esquerda da lupa ou use **Ferramentas → Desenvolvimento**. O painel lembra a última aba. Clique fora dele ou pressione Esc para fechar.

@@ -24,16 +24,17 @@ function codexLimits(text) {
     if (!lines[i].includes('"rate_limits"')) continue;
     let rl;
     try { const e = JSON.parse(lines[i]); rl = e.payload?.rate_limits || e.payload?.info?.rate_limits || e.rate_limits; } catch { continue; }
-    if (!rl) continue;
+    if (!rl || (rl.limit_id && rl.limit_id !== "codex")) continue;
     const out = {};
     for (const w of [rl.primary, rl.secondary]) {
       if (!w || !Number.isFinite(w.used_percent)) continue;
-      const key = w.window_minutes <= 300 ? "session" : "week";
+      if (![300, 10080].includes(w.window_minutes) || w.used_percent < 0) continue;
+      const key = w.window_minutes === 300 ? "session" : "week";
       out[key] = { pct: Math.min(100, Math.round(w.used_percent)), resetsAt: Number.isFinite(w.resets_at) ? w.resets_at * 1000 : null };
     }
     let at = null;
     try { at = Date.parse(JSON.parse(lines[i]).timestamp) || null; } catch {}
-    return Object.keys(out).length ? { ...out, at } : null;
+    if (Object.keys(out).length) return { ...out, at };
   }
   return null;
 }
@@ -68,7 +69,7 @@ function tally(turns, now = Date.now()) {
 }
 // Claude plan limits from Anthropic's usage endpoint (the numbers Claude Code's /usage shows).
 function claudeLimits(j) {
-  const w = x => (x && Number.isFinite(x.utilization) ? { pct: Math.min(100, Math.round(x.utilization)), resetsAt: Date.parse(x.resets_at) || null } : null);
+  const w = x => (x && Number.isFinite(x.utilization) && x.utilization >= 0 ? { pct: Math.min(100, Math.round(x.utilization)), resetsAt: Date.parse(x.resets_at) || null } : null);
   const out = { session: w(j?.five_hour), week: w(j?.seven_day) };
   return out.session || out.week ? out : null;
 }

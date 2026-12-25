@@ -1133,15 +1133,18 @@ function drawHello() {
 
 // ---- tools: one panel at a time, in the tall view with the dock under it ----
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const agentsPanel = createAgentsPanel(() => sessions, () => showPanel(null));
 const devPanel = createDevPanel(() => [shown(), ...sessions].find(s => s?.cwd)?.cwd, () => showPanel(null));
 const PANELS = [...document.querySelectorAll(".panel")].map(p => p.id);
-const OPENED = { dashPanel: () => { prefetchQuick(); drawHello(); closeMixer(); }, phonePanel: startPhone, linksPanel: loadLinks, clockPanel: drawClocks, timerPanel: () => { drawTimer(); drawFocusStats(); }, colorPanel: drawColors, sysPanel: drawSys, aiPanel: () => { drawAi(); drawLimits(true); }, devPanel: () => devPanel.open() };
-let openPanel = null, openControls, openDev;
+const OPENED = { dashPanel: () => { prefetchQuick(); drawHello(); closeMixer(); }, phonePanel: startPhone, linksPanel: loadLinks, clockPanel: drawClocks, timerPanel: () => { drawTimer(); drawFocusStats(); }, colorPanel: drawColors, sysPanel: drawSys, aiPanel: () => agentsPanel.open(), devPanel: () => devPanel.open() };
+let openPanel = null, openControls, openDev, openAi;
 // toggle: a second click on the button that opened it closes it (the dock only switches)
 function showPanel(id, toggle = true) {
   if (id === "dashPanel" && notch.dataset.shape === "mac" && openControls) return openControls();
+  if (id === "aiPanel" && notch.dataset.shape === "mac" && openAi) return openAi();
   if (id === "devPanel" && notch.dataset.shape === "mac" && openDev) return openDev();
   if (toggle && id === openPanel) id = null;
+  if (openPanel === "aiPanel" && id !== openPanel) agentsPanel.close();
   if (openPanel === "devPanel" && id !== openPanel) devPanel.close();
   if (openPanel === "phonePanel" && id !== "phonePanel") window.bridge.phoneStop();
   const was = openPanel;
@@ -1616,84 +1619,6 @@ window.bridge.onGithub(list => {
   for (const n of list.slice(0, 3)) toast({ app: "GitHub", svg: NOTE_ICONS.github, color: "#24292f", title: n.title, body: `${n.reason} · ${n.repo}`, open: n.url, ms: 7000 });
 });
 
-// ---- AI coding: every Claude Code and Codex session with its last actions ----
-function drawAi() {
-  $("aiEmpty").hidden = sessions.length > 0;
-  $("aiList").replaceChildren(...sessions.map(s => {
-    const li = document.createElement("li"), head = document.createElement("button");
-    li.dataset.status = s.status;
-    head.append(Object.assign(document.createElement("i"), {}), Object.assign(document.createElement("b"), { textContent: s.project }), Object.assign(document.createElement("small"), { textContent: `${s.agent === "codex" ? "Codex" : "Claude"} · ${STATUS[s.status]} · ${ago(Date.now() - s.time)}` }));
-    head.title = s.cwd ? "Open project folder" : "";
-    head.onclick = () => s.cwd && window.bridge.openProject(s.cwd);
-    li.append(head, Object.assign(document.createElement("p"), { textContent: s.actions.map(a => a.action).join(" · ") || "No activity yet" }));
-    if (s.context) {
-      const c = s.context, m = document.createElement("div");
-      m.className = "ctx"; m.dataset.level = c.pct >= 85 ? "high" : c.pct >= 65 ? "mid" : "ok";
-      m.title = `Context window: ${c.tokens.toLocaleString()} of ${c.limit.toLocaleString()} tokens`;
-      m.append(Object.assign(document.createElement("i"), {}), Object.assign(document.createElement("small"), { textContent: `Context ${c.pct}%` }));
-      m.firstChild.style.width = c.pct + "%";
-      li.append(m);
-    }
-    return li;
-  }));
-}
-window.bridge.onClaude(() => { if (openPanel === "aiPanel") { drawAi(); drawLimits(); } });
-// plan limits (Codex logs them, Claude's come from its usage endpoint) and tracked usage; at most every 30 s
-let limitsAt = 0;
-const SVGNS = "http://www.w3.org/2000/svg";
-async function drawLimits(force) {
-  if (!force && Date.now() - limitsAt < 30000) return;
-  limitsAt = Date.now();
-  const r = await window.bridge.aiLimits().catch(() => null), now = Date.now(), cards = [];
-  const until = t => { const m = Math.max(0, Math.round((t - now) / 60000)); return m >= 1440 ? `${Math.round(m / 1440)}d ${Math.round((m % 1440) / 60)}h` : m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
-  // a ring with rounded ends that fills to pct; null draws an empty track with a number in it
-  const ring = (label, pct, center, sub, title) => {
-    const box = el("div", { className: "lring", title }), C = 2 * Math.PI * 22;
-    box.dataset.level = pct == null ? "none" : pct >= 85 ? "high" : pct >= 65 ? "mid" : "ok";
-    const svg = document.createElementNS(SVGNS, "svg");
-    svg.setAttribute("viewBox", "0 0 52 52");
-    for (const cls of ["track", "fill"]) {
-      const c = document.createElementNS(SVGNS, "circle");
-      for (const [k, v] of Object.entries({ cx: 26, cy: 26, r: 22, class: cls })) c.setAttribute(k, v);
-      if (cls === "fill") { c.style.strokeDasharray = C; c.style.strokeDashoffset = C; requestAnimationFrame(() => requestAnimationFrame(() => { c.style.strokeDashoffset = C * (1 - (pct || 0) / 100); })); }
-      svg.append(c);
-    }
-    const mid = el("div", { className: "lmid" }, el("b", { textContent: center }));
-    if (pct != null) mid.firstChild.append(el("small", { textContent: "%" }));
-    box.append(el("div", { className: "ldial" }, svg, mid), el("div", { className: "ltxt" }, el("b", { textContent: label }), el("small", { textContent: sub })));
-    return box;
-  };
-  const card = (tool, name, note, rings, foot) => {
-    const c = el("div", { className: "lcard" }, el("header", {}, el("i"), el("b", { textContent: name }), el("small", { textContent: note })), el("div", { className: "lrings" }, ...rings));
-    c.dataset.tool = tool;
-    if (foot) c.append(el("p", { textContent: foot }));
-    cards.push(c);
-  };
-  const LBL = { session: "5-hour", week: "Weekly" };
-  // Claude: plan percentages when the usage call works, otherwise the tokens counted locally
-  const cp = r?.claudePlan, cu = r?.claude;
-  if (cp || cu) {
-    const rings = ["session", "week"].map(k => {
-      const p = cp?.[k], w = cu?.[k];
-      return p ? ring(LBL[k], p.pct, String(p.pct), p.resetsAt ? `${until(p.resetsAt)} left` : "used", `Claude ${LBL[k].toLowerCase()} limit`)
-        : ring(LBL[k], null, w ? short(w.tokens) : "—", "tokens", `Claude Code tokens in the last ${k === "session" ? "5 hours" : "7 days"}, from local transcripts`);
-    });
-    const s = cu?.session;
-    card("claude", "Claude", cp ? "Plan limits" : "Tracked locally", rings, s && cp ? `${short(s.tokens)} tokens · ${s.turns} replies in the last 5 h` : "");
-  }
-  const cx = r?.codex;
-  if (cx) {
-    const rings = ["session", "week"].filter(k => cx[k]).map(k => {
-      const w = cx[k], fresh = w.resetsAt && w.resetsAt <= now; // the window rolled over since Codex last ran
-      return ring(LBL[k], fresh ? 0 : w.pct, String(fresh ? 0 : w.pct), fresh ? "fresh" : w.resetsAt ? `${until(w.resetsAt)} left` : "used", `Codex ${LBL[k].toLowerCase()} limit, as Codex last reported it`);
-    });
-    card("codex", "Codex", cx.at ? `Updated ${now - cx.at >= 864e5 ? `${Math.round((now - cx.at) / 864e5)}d ago` : ago(now - cx.at) === "now" ? "now" : `${ago(now - cx.at)} ago`}` : "Plan limits", rings);
-  }
-  $("aiLimits").replaceChildren(...cards);
-  $("aiLimits").hidden = !cards.length;
-}
-function short(n) { return n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n); }
-
 // a custom pet's sprite sheet steps through its frames; the cat animates with CSS instead
 // only the pet on screen is animated: the pill's while closed, the walker in the open view
 setInterval(() => {
@@ -1725,6 +1650,6 @@ function sendBox() {
   if (key !== boxSent) { boxSent = key; window.bridge.notchBox(box); }
 }
 bindPulse();
-({ openControls, openDev } = bindDesktop());
+({ openControls, openDev, openAi } = bindDesktop());
 new ResizeObserver(sendBox).observe(notch);
 sendBox();

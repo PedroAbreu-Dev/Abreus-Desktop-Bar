@@ -20,6 +20,34 @@ const errors = [], commands = [];
 let lastBox = {};
 ipcMain.on("notchBox", (_, box) => { lastBox = box; });
 ipcMain.handle("obsRec", () => null);
+let aiFixture = "active";
+ipcMain.handle("aiLimits", () => {
+  const now = Date.now(), hour = 3600000;
+  const provider = (agent, series) => {
+    const days = series.map((tokens, i) => {
+      const today = new Date(now);
+      today.setHours(0,0,0,0); today.setDate(today.getDate() - 6 + i);
+      const input = Math.floor(tokens * .78);
+      return { start:+today, input, output:tokens - input, cached:tokens*2, samples:7, tokens };
+    });
+    return {
+      days, model: agent === "claude" ? "claude-sonnet" : "gpt-codex",
+      week:{ samples:49, tokens:series.reduce((a,b) => a+b) }, session:{ samples:2,tokens:series.at(-1) },
+      plan: agent === "claude" ? { at:now, session:{ pct:38,resetsAt:now+hr(2.6) }, week:{ pct:58,resetsAt:now+hr(79) } }
+        : { at:now - 26*60000, session:{ pct:21,resetsAt:now+hr(4.2) }, week:{ pct:4,resetsAt:now+hr(165) } },
+    };
+    function hr(n) { return n * hour; }
+  };
+  const claude = provider("claude",[25200,44800,21100,58300,40900,24200,28100]);
+  const codex = provider("codex",[17000,27100,27600,28700,32600,12600,35400]);
+  if (aiFixture === "partial") {
+    claude.plan = null;
+    codex.plan.session = null;
+    codex.plan.week.resetsAt = now - hour;
+  }
+  if (aiFixture === "empty") return { checked:now, connected:false, claude:{}, codex:{} };
+  return { claude, codex, checked:now, connected:true };
+});
 const changes = [], devCalls = [];
 let selected = null;
 ipcMain.handle("devGit", (_, cwd, action) => {
@@ -251,6 +279,60 @@ app.whenReady().then(async () => {
     const shot = await capture({ x:0, y:0, width:viewport, height:Math.min(568, Math.ceil(menu.y + menu.height + 18)) });
     fs.writeFileSync(path.join(out, name + ".jpg"), shot.toJPEG(96));
   }
+  // AI usage and session fixtures contain no personal history or real plan data.
+  const checkAi = async name => {
+    await delay(220);
+    const { x, y, width, height } = lastBox.menu;
+    log(name, x, y, width, height);
+    const shot = await capture({ x:0, y:0, width:await run("innerWidth"), height:Math.min(568, Math.ceil(y + height + 18)) });
+    fs.writeFileSync(path.join(out, name + ".jpg"), shot.toJPEG(96));
+    assert.ok(width === 448 && x >= 0 && x + width <= await run("innerWidth") && y + height <= 568);
+    assert.ok(await run('document.getElementById("aiView").scrollWidth <= document.getElementById("aiView").clientWidth'));
+  };
+  const aiText = () => run('document.getElementById("aiBody").innerText');
+  assert.ok(await visible("#barAi"));
+  assert.equal(await run('getComputedStyle(document.getElementById("aiBtn")).display'), "none");
+  await click("#barAi");
+  await checkAi("ai-overview");
+  assert.match(await aiText(), /96% livre/);
+  assert.match(await aiText(), /6d 21h/);
+  await click("#aiUsage");
+  await checkAi("ai-usage");
+  assert.equal(await run('document.querySelectorAll(".aiDay").length'), 7);
+  await click(".aiDay");
+  assert.match(await aiText(), /Ver 7 dias/);
+  await click("#aiSessions");
+  assert.match(await aiText(), /Nenhuma sessão/);
+  send("claude", [
+    { key:"sample1", project:"Abreus Desktop Bar", agent:"codex", time:Date.now()-300000, status:"working",
+      actions:[{ time:Date.now()-300000, action:"Atualizando os testes de interface" }] },
+    { key:"sample2", project:"Android", agent:"claude", status:"waiting", time:Date.now()-90000,
+      actions:[{ time:Date.now()-90000, action:"Revisão do módulo de pagamentos" }],
+      context:{ pct:38,tokens:76000,limit:200000,model:"claude-sonnet" } },
+  ]);
+  await checkAi("ai-sessions");
+  assert.ok(await visible("#barAi.aiWaiting"));
+  assert.match(await aiText(), /Contexto estimado/);
+  send("claude", []);
+  send("desktop", { ...pc,style:"light" });
+  await click("#aiOverview");
+  await checkAi("ai-light");
+  aiFixture = "partial";
+  await click("#aiRefresh");
+  await checkAi("ai-partial");
+  assert.match(await aiText(), /Contagem local/);
+  assert.match(await aiText(), /Período encerrado/);
+  assert.doesNotMatch(await aiText(), /0% usado/);
+  aiFixture = "empty";
+  await click("#aiRefresh");
+  await checkAi("ai-empty");
+  assert.match(await aiText(), /Nenhum uso/);
+  await click("#aiClose");
+  assert.ok(!await visible("#barPopup"));
+  assert.ok(await run('!!document.querySelector("#aiPanel #aiView")'));
+  assert.ok(!await visible("#barAi.aiWaiting"));
+  send("desktop", pc);
+  await delay(120);
   // Test all four tabs with synthetic data, without reading the system clipboard or opening a file dialog.
   const checkDev = async name => {
     await delay(140);

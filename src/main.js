@@ -439,39 +439,9 @@ function readSession(t, entries) {
   return { id: t.p, agent: "claude", project: cwd ? path.basename(cwd) : "Claude", cwd, status, actions, time: actions[0].time, context: usage.contextOf(entries) };
 }
 // ---- plan limits and usage for the AI coding panel ----
-// Codex: the limits it logs itself. Claude: tokens from local transcripts over the plan windows.
-const turnCache = new Map(); // path -> { m, turns }
-async function claudeUsage() {
-  if (!transcriptCandidates.size) await recentTranscripts(true);
-  const all = [];
-  for (const p of transcriptCandidates) {
-    const t = await statTranscript(p);
-    if (!t || Date.now() - t.m > 7 * 864e5) { turnCache.delete(p); continue; }
-    let c = turnCache.get(p);
-    if (!c || c.m !== t.m) {
-      try { c = { m: t.m, turns: usage.claudeTurns(await fs.promises.readFile(p, "utf8")) }; } catch { continue; }
-      turnCache.set(p, c);
-    }
-    all.push(...c.turns);
-  }
-  return usage.tally(all);
-}
-async function codexLimits() {
-  const root = path.join(os.homedir(), ".codex", "sessions");
-  const newest = async dir => (await fs.promises.readdir(dir).catch(() => [])).sort().reverse();
-  // sessions/YYYY/MM/DD/rollout-*.jsonl: newest few days, newest log that has limits
-  let checked = 0;
-  for (const y of await newest(root)) for (const mo of await newest(path.join(root, y))) for (const d of await newest(path.join(root, y, mo))) {
-    const dir = path.join(root, y, mo, d);
-    const files = await Promise.all((await newest(dir)).filter(f => f.endsWith(".jsonl")).map(f => statTranscript(path.join(dir, f))));
-    for (const f of files.filter(Boolean).sort((a, b) => b.m - a.m)) {
-      if (++checked > 20) return null;
-      const l = usage.codexLimits(await fs.promises.readFile(f.p, "utf8").catch(() => ""));
-      if (l) return l;
-    }
-  }
-  return null;
-}
+const { localReader } = require("./ai-metrics");
+const readClaudeUsage = localReader(projectsDir, "claude");
+const readCodexUsage = localReader(path.join(os.homedir(), ".codex", "sessions"), "codex");
 // Uses the login Claude Code already keeps; the token only ever goes to api.anthropic.com.
 // Never refreshed here: an expired token just means no percentages until Claude Code renews it.
 let planCache = { at: 0, v: null };
@@ -486,9 +456,19 @@ async function claudePlan() {
   } catch { planCache.v = null; }
   return planCache.v;
 }
-ipcMain.handle("aiLimits", async () => {
-  const [claude, codex, claudePlanNow] = await Promise.all([claudeUsage().catch(() => null), codexLimits().catch(() => null), claudePlan()]);
-  return { claude, codex, claudePlan: claudePlanNow };
+let readingUsage = null;
+ipcMain.handle("aiLimits", async (event, localOnly) => {
+  if (event.sender !== win?.webContents) return null;
+  if (!readingUsage) {
+    const now = Date.now();
+    readingUsage = Promise.all([readClaudeUsage(now).catch(() => null), readCodexUsage(now).catch(() => null)])
+      .finally(() => { readingUsage = null; });
+  }
+  const [[claude, codex], plan] = await Promise.all([readingUsage, localOnly ? planCache.v : claudePlan()]);
+  return {
+    claude: claude && { ...claude, plan: plan && { ...plan, at: planCache.at } },
+    codex, checked: Date.now(), connected: hooksOn(), bridgeError: !!bridgeError,
+  };
 });
 // Codex sessions come straight from its hooks (claude-bridge.js)
 function codexSessions() {

@@ -602,47 +602,6 @@ button.saveErr { cursor: pointer; }
 .meters small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meters strong { font-size: 20px; font-weight: 600; }
 .meters i { height: 4px; border-radius: 2px; background: linear-gradient(90deg, #bf8cff var(--p), var(--secondary) var(--p)); }
-/* AI coding */
-.panel .ai { gap: 6px; }
-.ai li { background: var(--card); border-radius: 10px; padding: 7px 10px; }
-.ai button { width: 100%; height: auto; display: flex; align-items: center; gap: 7px; text-align: left; font: inherit; color: #fafafa; }
-.ai button i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
-.ai li[data-status=working] i { background: #0a84ff; }
-.ai li[data-status=waiting] i { background: var(--warn); }
-.ai li[data-status=done] i { background: #30d158; }
-.ai b { font-size: 12px; }
-.ai small { color: var(--muted); font-size: 10.5px; margin-left: auto; }
-.ai .ctx { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
-.ai .ctx i { display: block; height: 3px; border-radius: 2px; background: #30d158; flex: none; max-width: 70%; }
-.ai .ctx[data-level=mid] i { background: var(--warn); }
-.ai .ctx[data-level=high] i { background: #ff453a; }
-.ai .ctx small { margin-left: 0; }
-.limits { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 0 0 12px; }
-.lcard { --a: #d97757; padding: 12px 14px 10px; border-radius: 14px; border: 1px solid rgba(255,255,255,.07); background: linear-gradient(160deg, color-mix(in srgb, var(--a) 12%, transparent), rgba(255,255,255,.03) 60%); }
-.lcard[data-tool=codex] { --a: #7c9cff; }
-.lcard header { display: flex; align-items: center; gap: 7px; margin-bottom: 10px; }
-.lcard header i { width: 8px; height: 8px; border-radius: 50%; background: var(--a); box-shadow: 0 0 8px var(--a); }
-.lcard header b { font-size: 13px; font-weight: 650; }
-.lcard header small { margin-left: auto; font-size: 10px; opacity: .55; }
-.lrings { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.lring { --c: var(--a); display: flex; align-items: center; gap: 10px; }
-.lring[data-level=mid] { --c: var(--warn); }
-.lring[data-level=high] { --c: #ff453a; }
-.lring[data-level=none] { --c: rgba(255,255,255,.25); }
-.ldial { position: relative; width: 56px; height: 56px; flex: none; }
-.ldial svg { width: 100%; height: 100%; transform: rotate(-90deg); }
-.ldial circle { fill: none; stroke-width: 5; }
-.ldial .track { stroke: rgba(255,255,255,.08); }
-.ldial .fill { stroke: var(--c); stroke-linecap: round; transition: stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1); filter: drop-shadow(0 0 3px color-mix(in srgb, var(--c) 60%, transparent)); }
-.lmid { position: absolute; inset: 0; display: grid; place-items: center; }
-.lmid b { font-size: 15px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.lmid small { font-size: 9px; font-weight: 600; opacity: .6; margin-left: 1px; }
-.ltxt { display: grid; gap: 2px; min-width: 0; }
-.ltxt b { font-size: 12px; font-weight: 600; }
-.ltxt small { font-size: 10px; opacity: .55; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lcard p { margin: 9px 0 0; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.06); font-size: 10px; opacity: .55; }
-.ai p { color: #a1a1aa; font-size: 11px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
 /* the tall view: hide the normal view under the dock, and keep small round remove buttons small */
 .notch.dash .full > :not(.music), .notch.dash .music > :not(.panel) { visibility: hidden; }
 .panel li .lx { width: 18px; height: 18px; padding: 0; display: grid; place-items: center; text-align: center; color: var(--muted); }
@@ -741,12 +700,12 @@ button.saveErr { cursor: pointer; }
 .like svg.i { width: 15px; height: 15px; }
 .like[aria-pressed="true"] svg.i { fill: currentColor; }
 /* cards and fields: flat fill with a hairline border instead of grey blocks */
-.qtiles button, .clocks li, .whours li, .wdays li, .meters div, .ai li, .lgrid .lk, .chips button, .uall li,
+.qtiles button, .clocks li, .whours li, .wdays li, .meters div, .lgrid .lk, .chips button, .uall li,
 .panel input[type=search], .panel textarea, .panel header select, .lsearch input, .ladd input, .lsearch select, .ubox input, .ubox output, .ubox select {
   background: var(--card); box-shadow: inset 0 0 0 1px var(--border);
 }
 .qtiles button, .clocks li, .meters div { border-radius: var(--radius); }
-.ai li, .lgrid .lk, .whours li, .wdays li { border-radius: calc(var(--radius) - 2px); }
+.lgrid .lk, .whours li, .wdays li { border-radius: calc(var(--radius) - 2px); }
 .panel input[type=search], .panel textarea, .panel header select, .lsearch input, .ladd input, .lsearch select, .ubox input, .ubox output, .ubox select { border-radius: 8px; }
 .qtiles button:hover, .lgrid .lk:hover, .chips button:hover { background: var(--secondary); }
 .panel input[type=search]:focus, .panel textarea:focus, .lsearch input:focus, .ladd input:focus, .ubox input:focus {
