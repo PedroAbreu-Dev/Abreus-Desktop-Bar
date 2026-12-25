@@ -17,11 +17,24 @@ Feche o Islet ou o Pulse pelo menu da bandeja (**Quit**) para liberar os atalhos
 - **Indicadores** dão acesso à Central de Controle, ao volume e à busca. Clique na data para consultar o calendário.
 - **Ctrl + Alt + N** alterna entre expandir, ocultar e mostrar. **Ctrl + Alt + M** move a barra para o próximo monitor.
 
+## Central de Controle
+
+No formato **MacBook**, clique no ícone de dois seletores ao lado do relógio ou em **A → Central de Controle**. O painel abre à direita. Para fechar, clique fora ou pressione Esc.
+
+![Central de Controle em um desktop com Ethernet](docs/central-de-controle.jpg)
+
+- **Rede** mostra a conexão disponível. Com Wi-Fi ou Bluetooth compatível, clique no ícone para ligar ou desligar e no nome para abrir as configurações do Windows.
+- **Foco** pausa as notificações da barra. **Aparência** alterna entre os temas claro e escuro da barra.
+- **Som** controla o volume do Windows. Clique no alto-falante para silenciar e na seta para ajustar o volume por aplicativo. O player aparece quando há uma sessão de mídia.
+- **Tela** ajusta o brilho nos notebooks compatíveis. Clique na porcentagem da bateria para abrir os ajustes de energia.
+
+![Central de Controle em um notebook com tela e bateria](docs/central-notebook.jpg)
+
 ## Desktop e notebook
 
 O modo automático lê o tipo de gabinete e a categoria do computador informados pelo Windows. Se esses dados estiverem ausentes, verifica a presença de bateria. Quando o Windows não consegue identificar o equipamento, a barra usa uma apresentação neutra. Em **A → Ajustes da barra → Aparência → Tipo de computador**, é possível fixar o modo manualmente.
 
-No desktop, o indicador exibe o uso da CPU. No notebook, a barra exibe a carga quando houver uma bateria reconhecida e disponibiliza controles de brilho e tampa em máquinas compatíveis. A escolha entre aparência clara e escura é independente do tipo de computador.
+No desktop, o indicador exibe o uso da CPU. No notebook, a barra exibe a carga quando houver uma bateria reconhecida e oferece o controle de brilho quando o Windows consegue ler o nível da tela. A escolha entre aparência clara e escura é independente do tipo de computador.
 
 ## Integração com o Windows
 

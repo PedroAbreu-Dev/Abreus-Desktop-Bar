@@ -40,7 +40,7 @@ test("a scale change keeps the configured size and zoom", () => {
   const t = setup(() => [d()], d, "large");
   t.fire();
   assert.strictEqual(t.last().width, 1920);
-  assert.strictEqual(t.last().height, Math.round(370 * 1.2));
+  assert.strictEqual(t.last().height, Math.round(568 * 1.2));
   assert.strictEqual(t.zoom(), 1.2);
 });
 

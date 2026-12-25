@@ -133,7 +133,7 @@ function placeWindow() {
   const display = targetDisplay();
   const zoom = desktopBar.layout(display, scale()).scale;
   const reserved = edge.position(display, zoom, config.reserveBar && config.pillShape === "mac" && !barHidden);
-  const { scale: factor, ...bounds } = desktopBar.layout(display, zoom, reserved);
+  const { scale: factor, ...bounds } = desktopBar.layout(display, zoom, reserved, config.pillShape === "mac");
   winZoom = factor;
   win.setBounds(bounds);
   win.webContents.setZoomFactor(winZoom);
@@ -183,6 +183,16 @@ ipcMain.on("notchBox", (event, r) => {
 });
 ipcMain.on("desktopAction", (event, action) => {
   if (event.sender !== win?.webContents) return;
+  if (action === "appearance") {
+    config.barStyle = config.barStyle === "light" ? "dark" : "light";
+    saveConfig(); publishDesktop(); return;
+  }
+  const pages = { network: "ms-settings:network-status", wifi: "ms-settings:network-wifi",
+    bluetooth: "ms-settings:bluetooth", power: "ms-settings:batterysaver" };
+  if (typeof action === "string" && Object.hasOwn(pages, action)) {
+    if (action !== "power" || isNotebook()) shell.openExternal(pages[action]);
+    return;
+  }
   if (action === "search") openSearch();
   if (action === "screen") nextScreen();
   if (action === "quit") app.quit();
@@ -741,8 +751,12 @@ const lidHold = on => {
 };
 app.on("will-quit", () => { lidHold(false); lid?.turnOffSync(); });
 const isNotebook = () => desktopBar.detectDevice(machine, config.deviceMode) === "notebook";
-const quickState = async () => quickSettings.state(...await Promise.all([runScript("radios.ps1", ["get"]), runScript("quickset.ps1", ["get"]), isNotebook() ? lidCtl().isOn() : false]));
-ipcMain.handle("quickGet", quickState);
+// The volume/brightness helper returns the new levels after a write. Reuse
+// that reading instead of starting another PowerShell process for the same data.
+const quickState = async (levels = ["get"]) => quickSettings.state(...await Promise.all([
+  runScript("radios.ps1", ["get"]), runScript("quickset.ps1", levels), isNotebook() ? lidCtl().isOn() : null,
+]));
+ipcMain.handle("quickGet", () => quickState());
 // per-app volume (#223)
 // one helper stays up while the mixer is used (a fresh PowerShell per call took ~2 s), and
 // quits after a minute without requests
@@ -800,15 +814,14 @@ ipcMain.handle("mixerGet", async () => mixer.rows(await mixerAsk(["list"])));
 ipcMain.handle("mixerSet", async (_, app, kind, value) => mixer.rows(await mixerAsk(mixer.args(app, kind, value) || ["list"])));
 ipcMain.handle("quickSet", async (_, kind, value) => {
   const a = quickSettings.action(kind, value);
-  if (!a || (!isNotebook() && a.kind === "lid")) return quickState();
+  if (!a || (!isNotebook() && ["bright", "lid", "saver", "airplane"].includes(a.kind))) return quickState();
   if (a.uri) { shell.openExternal(a.uri); return quickState(); }
-  if (a.kind === "wifi" || a.kind === "bluetooth") await runScript("radios.ps1", ["toggle", a.kind]);
+  if (a.kind === "wifi" || a.kind === "bluetooth") await runScript("radios.ps1", typeof value === "boolean" ? ["set", a.kind, value ? "on" : "off"] : ["toggle", a.kind]);
   else if (a.kind === "airplane") await runScript("radios.ps1", ["set", "all", a.radios]);
   else if (a.kind === "lid") lidHold(await (await lidCtl().isOn() ? lidCtl().turnOff() : lidCtl().turnOn()));
   else if (a.kind === "captions") await runScript("quickset.ps1", ["captions"]);
-  else if (a.kind === "vol") await runScript("quickset.ps1", ["vol", String(a.value)]);
-  else if (a.kind === "mute") await runScript("quickset.ps1", ["mute", a.on ? "on" : "off"]);
-  else if (a.kind === "bright") await runScript("quickset.ps1", ["bright", String(a.value)]);
+  else if (a.kind === "vol" || a.kind === "bright") return quickState([a.kind, String(a.value)]);
+  else if (a.kind === "mute") return quickState(["mute", a.on ? "on" : "off"]);
   return quickState();
 });
 ipcMain.on("searchRun", (_, id) => {
@@ -827,7 +840,7 @@ ipcMain.on("searchRun", (_, id) => {
 });
 // the notch only takes keys when its window has focus, and is click-through until the pointer is over it
 let searchFocused = false;
-ipcMain.on("closeSearch", () => { if (searchFocused && win && !win.isDestroyed()) win.blur(); searchFocused = false; });
+ipcMain.on("closeSearch", (_, keepFocus) => { if (!keepFocus && searchFocused && win && !win.isDestroyed()) win.blur(); searchFocused = false; });
 function openSearch() {
   if (!win) return;
   searchFocused = true;

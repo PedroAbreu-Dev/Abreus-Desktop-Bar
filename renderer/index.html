@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="notch.css">
 <link rel="stylesheet" href="pulse.css">
 <link rel="stylesheet" href="desktop.css">
+<link rel="stylesheet" href="control-center.css">
 </head>
 <body>
 <header id="desktopBar" aria-label="Barra de menus" hidden>
@@ -30,11 +31,74 @@
     </button>
     <button id="barAudio" data-fly="audio" aria-label="Volume"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg></button>
     <button id="barSearch" data-go="search" title="Buscar"><svg viewBox="0 0 24 24"><circle cx="10.7" cy="10.7" r="7.2"/><path d="m16 16 5 5" stroke-width="2.6"/></svg></button>
-    <button id="barControl" data-go="dashPanel" title="Central de Controle"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="7" rx="3.5"/><rect x="2" y="14" width="20" height="7" rx="3.5"/><circle cx="7" cy="6.5" r="1.25" fill="currentColor"/><circle cx="17" cy="17.5" r="1.25" fill="currentColor"/></svg></button>
+    <button id="barControl" data-fly="controls" aria-haspopup="dialog" aria-controls="barPopup" title="Central de Controle"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="7" rx="3.5"/><rect x="2" y="14" width="20" height="7" rx="3.5"/><circle cx="7" cy="6.5" r="1.25" fill="currentColor"/><circle cx="17" cy="17.5" r="1.25" fill="currentColor"/></svg></button>
     <button id="barCalendar" data-fly="calendar" title="Calendário"><span id="barDate"></span><time id="barTime"></time></button>
   </nav>
   <div id="barCut" aria-hidden="true"></div>
 </header>
+<template id="controlCenterTemplate">
+  <div class="ccPair">
+    <div class="ccTile ccLinks">
+      <div class="ccLine" data-link="network">
+        <button class="ccCircle" data-system="network" aria-label="Configurações de rede">
+          <svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M12 17v3m-4 0h8"/></svg>
+        </button>
+        <button class="ccText" data-system="network"><strong>Rede</strong><span></span></button>
+      </div>
+      <div class="ccLine" data-link="wifi" hidden>
+        <button class="ccCircle" data-switch="wifi" aria-label="Wi-Fi">
+          <svg viewBox="0 0 24 24"><path d="M2 8a16 16 0 0 1 20 0M5.5 12a10.8 10.8 0 0 1 13 0M9 16a5.3 5.3 0 0 1 6 0M12 19.5h.01" stroke-width="2.6"/></svg>
+        </button>
+        <button class="ccText" data-system="wifi" aria-label="Ajustes de Wi-Fi"><strong>Wi-Fi</strong><span></span></button>
+      </div>
+      <div class="ccLine" data-link="bluetooth" hidden>
+        <button class="ccCircle" data-switch="bluetooth" aria-label="Bluetooth">
+          <svg viewBox="0 0 24 24"><path d="m6 6 11.5 11.5L12 22V2l5.5 4.5L6 18"/></svg>
+        </button>
+        <button class="ccText" data-system="bluetooth" aria-label="Ajustes de Bluetooth"><strong>Bluetooth</strong><span></span></button>
+      </div>
+    </div>
+    <button class="ccTile ccAction" data-switch="focus" title="Pausar notificações da barra">
+      <span class="ccCircle"><svg viewBox="0 0 24 24"><path d="M21.2 14.5A9.7 9.7 0 0 1 9.5 2.8a9.6 9.6 0 1 0 11.7 11.7Z" fill="currentColor" stroke="none"/></svg></span>
+      <span class="ccText"><strong>Foco</strong><span></span></span>
+    </button>
+    <button class="ccTile ccAction" data-switch="style" title="Alternar a aparência da barra">
+      <span class="ccCircle"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor" stroke="none"/></svg></span>
+      <span class="ccText"><strong>Aparência</strong><span></span></span>
+    </button>
+  </div>
+  <div class="ccTile ccSlider" data-level="bright" hidden>
+    <div class="ccHead"><label for="ccBright">Tela</label><output for="ccBright"></output></div>
+    <div class="ccGauge">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+      <input id="ccBright" type="range" min="0" max="100" aria-label="Brilho da tela">
+    </div>
+  </div>
+  <div class="ccTile ccSlider" data-level="vol" hidden>
+    <div class="ccHead"><label for="ccVol">Som</label><output for="ccVol"></output>
+      <button id="ccMix" aria-expanded="false" aria-label="Volume por aplicativo" title="Volume por aplicativo"><svg viewBox="0 0 24 24"><path d="m8 5 7 7-7 7"/></svg></button>
+    </div>
+    <div class="ccGauge">
+      <button data-switch="mute" title="Silenciar" aria-label="Silenciar"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor"/><path class="ccWaves" d="M16 8q3 4 0 8m3-11q6 7 0 14"/><path class="ccCross" d="m16 9 6 6m0-6-6 6"/></svg></button>
+      <input id="ccVol" type="range" min="0" max="100" aria-label="Volume do sistema">
+    </div>
+    <div id="ccMixerSlot"></div>
+  </div>
+  <div class="ccTile ccSong" hidden>
+    <div class="ccCover"><img alt="" hidden><svg viewBox="0 0 24 24"><path d="M9 17V6l11-3v11M9 10l11-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/></svg></div>
+    <div class="ccTrack"><strong></strong><span></span></div>
+    <div class="ccTransport">
+      <button data-play="prev" aria-label="Faixa anterior"><svg viewBox="0 0 24 24"><path d="M12 5 2 12l10 7v-6l10 6V5l-10 6Z"/></svg></button>
+      <button data-play="play" aria-label="Reproduzir"><svg viewBox="0 0 24 24"><path class="ccPause" d="M6 4h4.5v16H6zm7.5 0H18v16h-4.5z"/><path class="ccPlay" d="M6 4v16l14-8Z"/></svg></button>
+      <button data-play="next" aria-label="Próxima faixa"><svg viewBox="0 0 24 24"><path d="m12 5 10 7-10 7v-6L2 19V5l10 6Z"/></svg></button>
+    </div>
+  </div>
+  <div class="ccFeedback" role="status" hidden></div>
+  <div class="ccFoot">
+    <button id="ccPower" data-system="power" title="Opções de energia" hidden><span></span><strong></strong></button>
+    <button id="ccSettings">Ajustes da barra…</button>
+  </div>
+</template>
 <aside id="barPopup" hidden aria-label="Menu da barra"></aside>
 <div class="notch" id="notch" data-shape="mac" tabindex="0" role="button" aria-expanded="false" aria-label="Now playing. Hover to expand">
   <span class="stageshadow" id="stageShadow" aria-hidden="true"></span>
@@ -292,6 +356,7 @@
 <script src="rec.js"></script>
 <script src="colors.js"></script>
 <script src="pulse.js"></script>
+<script src="control-center.js"></script>
 <script src="desktop.js"></script>
 <script src="notch.js"></script>
 </body>

@@ -18,6 +18,7 @@ if (typeof module !== "undefined") module.exports = { foregroundName, calendarGr
 function bindDesktop() {
   const root = document.documentElement, bar = $("desktopBar"), popup = $("barPopup");
   let info = {}, trigger = null, month = new Date(), clockKey = "";
+  const center = createControlCenter(popup, () => info, close);
   const networkLabels = { wifi: "Wi-Fi", wired: "Rede com fio", offline: "Sem conexão", unknown: "Rede" };
   const deviceName = () => ({ desktop: "Desktop", notebook: "Notebook" })[info.device] || "Computador";
   function clock() {
@@ -55,6 +56,7 @@ function bindDesktop() {
       refreshBattery();
     }
     hardware();
+    center.draw();
   });
   window.bridge.onSystem(d => { if (d.app && !/^(abreus[- ]desktop[- ]bar|electron)$/i.test(d.app)) $("foregroundApp").textContent = foregroundName(d.app); });
   window.bridge.onDnd(on => { $("barFocus").hidden = !on; });
@@ -68,6 +70,7 @@ function bindDesktop() {
   function close(restore = false) {
     if (!trigger) return;
     const old = trigger; trigger = null;
+    center.unmount();
     popup.hidden = true;
     popup.replaceChildren();
     old.setAttribute("aria-expanded", "false");
@@ -75,6 +78,7 @@ function bindDesktop() {
     sendBox();
   }
   function act(action) {
+    if (action === "dashPanel") return open($("barControl"));
     close();
     clearTimeout(hoverTimer);
     if (action === "settings") return window.bridge.openSettings();
@@ -134,6 +138,7 @@ function bindDesktop() {
     row(); row("Central de Controle", "dashPanel");
   }
   function drawMenu(type) {
+    if (type === "controls") return center.mount();
     if (type === "calendar") { month = new Date(); return drawCalendar(); }
     if (type === "audio") return drawAudio();
     if (type === "brand" || type === "app") {
@@ -164,19 +169,21 @@ function bindDesktop() {
     if (b === trigger) return close(true);
     close();
     if (perms.length) return;
-    clearTimeout(hoverTimer); setOpen(false);
+    clearTimeout(hoverTimer);
+    if (searchOwnsFocus) { window.bridge.closeSearch(true); searchOwnsFocus = false; }
+    setOpen(false);
     trigger = b; b.setAttribute("aria-expanded", "true");
     drawMenu(b.dataset.fly);
     popup.hidden = false;
     const r = b.getBoundingClientRect();
-    const x = r.left > innerWidth / 2 ? r.right - popup.offsetWidth : r.left;
+    const x = center.active() ? innerWidth - popup.offsetWidth - 10 : r.left > innerWidth / 2 ? r.right - popup.offsetWidth : r.left;
     popup.style.left = Math.max(5, Math.min(innerWidth - popup.offsetWidth - 5, x)) + "px";
     sendBox();
   }
   for (const b of bar.querySelectorAll("button")) {
     if (b.dataset.fly) {
       b.setAttribute("aria-expanded", "false");
-      b.onmouseenter = () => { if (trigger && b !== trigger) open(b); };
+      b.onmouseenter = () => { if (trigger && b !== trigger && !center.active() && b !== $("barControl")) open(b); };
     }
     b.onclick = () => b.dataset.fly ? open(b) : act(b.dataset.go);
     if (!b.hasAttribute("aria-label") && !b.textContent.trim() && b.title) b.setAttribute("aria-label", b.title);
@@ -188,7 +195,8 @@ function bindDesktop() {
     const dir = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (dir && e.target.tagName !== "INPUT") {
       e.preventDefault();
-      const items = [...popup.querySelectorAll("button,input:not(:disabled)")];
+      const items = [...popup.querySelectorAll("button:not(:disabled),input:not(:disabled)")].filter(el => el.getClientRects().length);
+      if (!items.length) return;
       const i = items.indexOf(document.activeElement);
       items[(i < 0 ? dir > 0 ? 0 : items.length - 1 : (i + dir + items.length) % items.length)]?.focus();
     }
@@ -209,4 +217,5 @@ function bindDesktop() {
   new MutationObserver(sync).observe(notch, { attributes: true, attributeFilter: ["data-shape", "class"] });
   new ResizeObserver(sendBox).observe(popup);
   clock(); setInterval(clock, 1000); sync();
+  return () => open($("barControl"));
 }

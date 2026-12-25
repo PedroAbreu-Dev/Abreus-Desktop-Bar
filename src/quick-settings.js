@@ -21,8 +21,8 @@ function state(radios, levels, lid) {
   const l = levels && typeof levels === "object" ? levels : {};
   const vol = num(l.vol), bright = num(l.bright);
   return {
-    wifi: r.wifi === undefined ? null : r.wifi === "On",
-    bluetooth: r.bluetooth === undefined ? null : r.bluetooth === "On",
+    wifi: ["On", "Off"].includes(r.wifi) ? r.wifi === "On" : null,
+    bluetooth: ["On", "Off"].includes(r.bluetooth) ? r.bluetooth === "On" : null,
     airplane: typeof r.airplane === "boolean" ? r.airplane : null,
     vol: vol === null ? null : clamp(vol, 0, 1),
     mute: !!l.mute,

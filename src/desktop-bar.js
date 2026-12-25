@@ -30,12 +30,12 @@ function barShape(box, scale, win) {
   return rects;
 }
 
-function layout(display, zoom, reserved) {
+function layout(display, zoom, reserved, withControls = false) {
   const { bounds, workArea = bounds } = display;
   const width = reserved?.width || workArea.width;
   const scale = Math.min(zoom, width / 660);
   return { x: reserved?.x ?? workArea.x, y: reserved?.y ?? workArea.y,
-    width, height: Math.min(Math.round(370 * scale), bounds.height), scale };
+    width, height: Math.min(Math.round((withControls ? 568 : 370) * scale), bounds.height), scale };
 }
 
 function networkType(interfaces) {

@@ -59,7 +59,7 @@ notch.addEventListener("mouseenter", () => {
   window.bridge.hover(true);
   clearTimeout(hoverTimer);
   // over a pop-up: keep it readable and clickable instead of expanding
-  if (notch.classList.contains("toast")) return;
+  if (notch.classList.contains("toast") || !$("barPopup").hidden) return;
   hoverTimer = setTimeout(() => setOpen(true), isPulse() ? 210 : 120);
 });
 notch.addEventListener("mouseleave", () => {
@@ -84,7 +84,7 @@ window.bridge.onToggle(() => {
 
 // open briefly on its own (new song, Claude needs you), unless hidden or already in use
 function peek(ms) {
-  if (notch.classList.contains("hidden") || hovering) return;
+  if (notch.classList.contains("hidden") || hovering || !$("barPopup").hidden) return;
   setOpen(true);
   clearTimeout(hoverTimer);
   hoverTimer = setTimeout(() => { if (!hovering && !perms.length) setOpen(false); }, ms);
@@ -209,6 +209,7 @@ const HUD_ICONS = {
   brightness: hudSvg('<circle cx="12" cy="12" r="3.6"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6L18 18M6 18l1.4-1.4M16.6 7.4L18 6"/>'),
 };
 window.bridge.onVolumeHud(h => {
+  if ($("barPopup").classList.contains("cc") && h.kind !== "mic") return;
   if (notch.classList.contains("hidden")) return;
   const pct = Math.round(h.level * 100);
   if (h.kind === "mic") { // no level bar: it is only on or off
@@ -1132,9 +1133,10 @@ function drawHello() {
 // ---- tools: one panel at a time, in the tall view with the dock under it ----
 const PANELS = [...document.querySelectorAll(".panel")].map(p => p.id);
 const OPENED = { dashPanel: () => { prefetchQuick(); drawHello(); closeMixer(); }, phonePanel: startPhone, linksPanel: loadLinks, clockPanel: drawClocks, timerPanel: () => { drawTimer(); drawFocusStats(); }, colorPanel: drawColors, sysPanel: drawSys, aiPanel: () => { drawAi(); drawLimits(true); }, devPanel: drawDev };
-let openPanel = null;
+let openPanel = null, openControls;
 // toggle: a second click on the button that opened it closes it (the dock only switches)
 function showPanel(id, toggle = true) {
+  if (id === "dashPanel" && notch.dataset.shape === "mac" && openControls) return openControls();
   if (toggle && id === openPanel) id = null;
   if (openPanel === "phonePanel" && id !== "phonePanel") window.bridge.phoneStop();
   const was = openPanel;
@@ -1154,19 +1156,25 @@ function showPanel(id, toggle = true) {
 
 // ---- quick settings: tiles and sliders read from the system when the panel opens ----
 let quickBusy = false;
-function drawQuick(s) {
-  if (!s) return;
+function drawQuick(s = {}) {
+  s = s || {};
+  const available = controlCapabilities({ device: document.documentElement.dataset.device, battery: notebookBattery }, s);
   for (const t of $("qTiles").querySelectorAll("[data-q]")) {
     const v = s[t.dataset.q];
-    t.disabled = v === null;
+    const key = t.dataset.q;
+    t.hidden = key === "saver" ? !available.power : available[key] === false;
+    t.disabled = t.hidden;
     if (v !== undefined) t.setAttribute("aria-pressed", String(!!v));
   }
   const b = $("qBright"), v = $("qVol");
-  b.disabled = s.bright === null; if (s.bright !== null && document.activeElement !== b) b.value = s.bright;
-  $("qBrightN").textContent = s.bright === null ? "" : Math.round(s.bright);
-  v.disabled = s.vol === null; if (s.vol !== null && document.activeElement !== v) v.value = Math.round(s.vol * 100);
-  $("qVolN").textContent = s.vol === null ? "" : Math.round(s.vol * 100);
+  b.closest("label").hidden = !available.bright;
+  v.closest("label").hidden = !available.vol;
+  b.disabled = !available.bright; if (available.bright && document.activeElement !== b) b.value = s.bright;
+  $("qBrightN").textContent = !available.bright ? "" : Math.round(s.bright);
+  v.disabled = !available.vol; if (available.vol && document.activeElement !== v) v.value = Math.round(s.vol * 100);
+  $("qVolN").textContent = !available.vol ? "" : Math.round(s.vol * 100);
 }
+drawQuick();
 const refreshQuick = () => window.bridge.quickGet().then(drawQuick);
 const quickDo = (kind, value) => window.bridge.quickSet(kind, value).then(drawQuick);
 $("qTiles").onclick = e => {
@@ -1186,7 +1194,7 @@ const SPEAKER_ON = SPEAKER + '<path d="M16 9a5 5 0 0 1 0 6"/>', SPEAKER_OFF = SP
 let mixerSeq = 0;
 function drawMixer(list) {
   const ul = $("qMixer");
-  if (!list.length) { ul.replaceChildren(Object.assign(document.createElement("li"), { className: "empty", textContent: "No app is using the speakers" })); return; }
+  if (!list.length) { ul.replaceChildren(Object.assign(document.createElement("li"), { className: "empty", textContent: "Nenhum aplicativo está reproduzindo áudio" })); return; }
   // rows being dragged keep their slider; everything else is rebuilt
   const held = document.activeElement?.closest?.(".qmixer li")?.dataset.app;
   ul.replaceChildren(...list.map(r => {
@@ -1196,7 +1204,7 @@ function drawMixer(list) {
     li.classList.toggle("active", r.active);
     li.classList.toggle("muted", r.mute);
     mute.type = "button";
-    mute.title = r.mute ? `Unmute ${r.name}` : `Mute ${r.name}`;
+    mute.title = r.mute ? `Ativar som de ${r.name}` : `Silenciar ${r.name}`;
     mute.setAttribute("aria-pressed", r.mute);
     mute.innerHTML = `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${r.mute ? SPEAKER_OFF : SPEAKER_ON}</svg>`;
     mute.onclick = () => mixerDo(r.app, "mute", !r.mute);
@@ -1205,7 +1213,7 @@ function drawMixer(list) {
     out.textContent = range.value;
     let t;
     range.oninput = () => { out.textContent = range.value; clearTimeout(t); t = setTimeout(() => mixerDo(r.app, "vol", range.value / 100), 120); };
-    li.append(Object.assign(document.createElement("b"), { textContent: r.name, title: r.active ? `${r.name} · playing` : r.name }), mute, range, out);
+    li.append(Object.assign(document.createElement("b"), { textContent: r.name, title: r.active ? `${r.name} · reproduzindo` : r.name }), mute, range, out);
     return li;
   }));
 }
@@ -1789,6 +1797,6 @@ function sendBox() {
   if (key !== boxSent) { boxSent = key; window.bridge.notchBox(box); }
 }
 bindPulse();
-bindDesktop();
+openControls = bindDesktop();
 new ResizeObserver(sendBox).observe(notch);
 sendBox();

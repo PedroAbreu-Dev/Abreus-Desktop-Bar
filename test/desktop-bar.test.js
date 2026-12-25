@@ -66,3 +66,29 @@ test("application label uses familiar names and treats process names as data", (
   assert.equal(foregroundName(""),"Desktop");
   assert.equal(foregroundName("constructor"),"Constructor");
 });
+
+const { controlCapabilities } = require("../renderer/control-center");
+test("a desktop with Ethernet does not inherit laptop controls from a UPS or driver", () => {
+  const caps = controlCapabilities({ device:"desktop", battery:true, network:"wired" },
+    { vol:0, wifi:null, bluetooth:null, lid:true, bright:85, airplane:true });
+  assert.deepEqual(caps, { wifi:false, bluetooth:false, network:true, bright:false, vol:true, power:false, lid:false, airplane:false });
+});
+test("a switched-off radio can be enabled on either type of computer", () => {
+  for (const device of ["desktop", "notebook"]) {
+    const caps = controlCapabilities({ device, network:"offline" }, { wifi:false, bluetooth:false, airplane:true });
+    assert.ok(caps.wifi && caps.bluetooth && !caps.network);
+    assert.equal(caps.airplane, device === "notebook");
+  }
+});
+test("a notebook shows only supported features, including valid zero readings", () => {
+  const caps = controlCapabilities({ device:"notebook", battery:true, network:"wifi" },
+    { wifi:true, bluetooth:null, vol:0, bright:0, lid:false, airplane:false });
+  assert.deepEqual(caps, { wifi:true, bluetooth:false, network:false, bright:true, vol:true, power:true, lid:true, airplane:true });
+  assert.equal(controlCapabilities({ device:"notebook" }, { bright:null }).bright, false);
+});
+test("a failed reading leaves a working network shortcut without fake toggles", () => {
+  const device = { device:"notebook", battery:false, network:"wired" };
+  const unavailable = { wifi:false, bluetooth:false, network:true, bright:false, vol:false, power:false, lid:false, airplane:false };
+  assert.deepEqual(controlCapabilities(device, null), unavailable);
+  assert.deepEqual(controlCapabilities(device, { bluetooth:"Disabled", wifi:"Unknown", bright:NaN, vol:Infinity }), unavailable);
+});
