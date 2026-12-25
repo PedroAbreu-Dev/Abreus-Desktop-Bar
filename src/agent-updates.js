@@ -42,7 +42,7 @@ function load(file) {
 }
 
 // the agents this person actually uses: the ones with a config folder in their home
-const installed = (home = os.homedir()) => Object.keys(AGENTS).filter(id => fs.existsSync(path.join(home, AGENTS[id].dir)));
+const installed = (home = os.homedir(), includeClaude = true) => Object.keys(AGENTS).filter(id => (id !== "claude" || includeClaude) && fs.existsSync(path.join(home, AGENTS[id].dir)));
 
 async function latest(pkg) {
   const r = await fetch(`https://registry.npmjs.org/${pkg}/latest`, { signal: AbortSignal.timeout(15000) });

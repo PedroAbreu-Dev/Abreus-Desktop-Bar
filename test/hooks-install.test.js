@@ -164,3 +164,33 @@ test("new and existing Islet shell hooks include PowerShell without widening oth
     const once=read(".claude/settings.json");bridge.fixShellMatchers();assert.strictEqual(read(".claude/settings.json"),once);
   });
 });
+
+test("scoped agent changes leave Codex and third-party hooks intact", () => {
+  const other = { hooks:[{ type:"command", command:'node "other/islet-hook.js" Stop' }] };
+  withHome({".codex/hooks.json":"{}", ".claude/settings.json":JSON.stringify({custom:7})}, (bridge, read) => {
+    bridge.install("codex");
+    const codex = read(".codex/hooks.json");
+    assert.ok(bridge.installed("codex"));
+    assert.deepEqual(JSON.parse(read(".claude/settings.json")), {custom:7});
+    bridge.install("claude");
+    assert.ok(bridge.installed("claude"));
+    bridge.uninstall("claude");
+    assert.deepEqual(JSON.parse(read(".claude/settings.json")), {custom:7});
+    assert.equal(read(".codex/hooks.json"), codex);
+    bridge.install("claude");
+    assert.equal(read(".codex/hooks.json"), codex);
+  });
+  withHome({".claude/settings.json":JSON.stringify({ hooks:{ Stop:[other] } })}, (bridge,read) => {
+    bridge.uninstall("claude");
+    assert.deepEqual(JSON.parse(read(".claude/settings.json")).hooks.Stop,[other]);
+  });
+});
+test("Codex integration does not need a readable Claude profile", () => {
+  withHome({".codex/hooks.json":"{}", ".claude/settings.json":"not JSON"}, (bridge,read) => {
+    bridge.install("codex");
+    assert.ok(bridge.installed("codex"));
+    bridge.uninstall("codex");
+    assert.ok(!bridge.installed("codex"));
+    assert.equal(read(".claude/settings.json"),"not JSON");
+  });
+});

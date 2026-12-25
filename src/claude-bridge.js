@@ -87,7 +87,7 @@ function buildEvent(e) {
 }
 
 // onState gets "" once the bridge listens, or why it can't
-function start({ onStatus, onPermission, onPermissionGone, onBuild, onState, permissionWait }) {
+function start({ onStatus, onPermission, onPermissionGone, onBuild, onState, permissionWait, accepts = () => true }) {
   const token = hookAuth.ensureToken();
   if (!token) return false;
   if (permissionWait) waitMs = permissionWait;
@@ -116,6 +116,7 @@ function start({ onStatus, onPermission, onPermissionGone, onBuild, onState, per
       if (!hookAuth.verify(token, "event", text, req.headers["x-islet-proof"])) { res.writeHead(401).end(); return; }
       let e; try { e = JSON.parse(text); } catch { res.writeHead(400).end(); return; }
       if (!validEvent(e)) { res.writeHead(400).end(); return; }
+      if (!accepts(e.agent || "claude")) { res.writeHead(200).end("{}"); return; }
       const st = statusFor(e.event, e.message);
       status.set(e.session, { status: st, at: Date.now() });
       if (e.agent === "codex") trackCodex(e, st);
@@ -135,7 +136,7 @@ function start({ onStatus, onPermission, onPermissionGone, onBuild, onState, per
       const ms = Math.min(Math.max(waitMs(), 0), 24000);
       if (!ms) { res.writeHead(200).end("{}"); return; }
       const timer = setTimeout(() => settle(id, null, gone), ms);
-      pending.set(id, { res, timer, session: e.session, nonce: e.nonce });
+      pending.set(id, { res, timer, session: e.session, nonce: e.nonce, agent:e.agent || "claude" });
       // hook gave up (Claude Code timed it out or the user answered in the terminal)
       res.on("close", () => { if (pending.has(id) && !res.writableEnded) settle(id, null, gone); });
       onPermission({ id, session: e.session, agent: e.agent === "codex" ? "codex" : "claude", project: e.cwd ? path.resolve(e.cwd) : "", tool: e.tool, detail });
@@ -163,6 +164,15 @@ function settle(id, decision, onGone) {
   // signed, so the hook can tell this answer really came from Islet
   const proof = decision && p.nonce ? hookAuth.sign(hookAuth.ensureToken(), decision, p.nonce) : undefined;
   try { p.res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ decision, proof })); } catch {}
+}
+// Leave pending decisions to the CLI if its integration was switched off.
+function releaseAgent(agent, onGone) {
+  for (const [id, request] of pending) {
+    if (request.agent === agent) {
+      status.delete(request.session);
+      settle(id, null, onGone);
+    }
+  }
 }
 function answer(id, decision, onGone) {
   const p = pending.get(id);
@@ -197,9 +207,9 @@ function readJson(file) {
   if (!s || typeof s !== "object" || Array.isArray(s) || !lists) throw new Error(`${file} doesn't look like a hooks settings file. Islet left it unchanged.`);
   return s;
 }
-const targets = () => [
-  { file: SETTINGS, events: EVENTS, arg: "" },
-  ...(fs.existsSync(CODEX_DIR) ? [{ file: CODEX_HOOKS, events: CODEX_EVENTS, arg: " codex" }] : []),
+const targets = only => [
+  ...(only !== "codex" ? [{ file: SETTINGS, events: EVENTS, arg: "" }] : []),
+  ...(only !== "claude" && fs.existsSync(CODEX_DIR) ? [{ file: CODEX_HOOKS, events: CODEX_EVENTS, arg: " codex" }] : []),
 ];
 function hasHooks(t) {
   let s;
@@ -221,25 +231,35 @@ function writeJsonAtomic(file, obj) {
     fs.renameSync(tmp, target);
   } catch (e) { try { fs.rmSync(tmp, { force: true }); } catch {} throw e; }
 }
-function installed() { return hasHooks(targets()[0]); }
+function installed(agent = "claude") {
+  const [target] = targets(agent);
+  return !!target && hasHooks(target);
+}
 // set up by an older Islet: every hook it added then is still there
 function installedBefore() { return hasHooks({ ...targets()[0], events: EVENTS.filter(ev => ev !== "PreToolUse") }); }
 // drop only Islet's own handlers; a group shared with another tool keeps the rest
 // (and its matcher), and is removed only once nothing is left in it
-const withoutIslet = groups => groups.flatMap(g => {
-  if (!g || !Array.isArray(g.hooks)) return JSON.stringify(g).includes(MARK) ? [] : [g];
-  const hooks = g.hooks.filter(h => !JSON.stringify(h).includes(MARK));
+const withoutIslet = (groups, scoped = false) => groups.flatMap(g => {
+  const ours = h => {
+    if (!scoped) return JSON.stringify(h).includes(MARK);
+    const command = typeof h?.command === "string" ? h.command : "";
+    const needle = '"' + HOOK + '"';
+    return process.platform === "win32" ? command.toLowerCase().includes(needle.toLowerCase()) : command.includes(needle);
+  };
+  if (!g || !Array.isArray(g.hooks)) return ours(g) ? [] : [g];
+  const hooks = g.hooks.filter(h => !ours(h));
   if (hooks.length === g.hooks.length) return [g];
   return hooks.length ? [{ ...g, hooks }] : [];
 });
-function install() {
+function install(only) {
+  if (only === "codex" && !fs.existsSync(CODEX_DIR)) throw new Error("Abra o Codex neste computador antes de conectar as sessões.");
   // read and check every file before writing any, so a bad one stops the whole install
-  for (const { t, s } of targets().map(t => ({ t, s: readJson(t.file) }))) {
+  for (const { t, s } of targets(only).map(t => ({ t, s: readJson(t.file) }))) {
     if (fs.existsSync(t.file)) fs.copyFileSync(t.file, t.file + ".islet-backup");
     s.hooks ||= {};
     fs.mkdirSync(path.dirname(t.file), { recursive: true }); // ~/.claude may not exist yet
     for (const ev of t.events) {
-      const list = withoutIslet(s.hooks[ev] || []);
+      const list = withoutIslet(s.hooks[ev] || [], !!only);
       list.push({
         ...(ev === "PostToolUse" ? { matcher: "*" } : ev === "PreToolUse" ? { matcher: "Bash|PowerShell" } : {}),
         hooks: [{ type: "command", command: `node "${HOOK}" ${ev}${t.arg}`, timeout: ev === "PermissionRequest" ? PERMISSION_TIMEOUT : 5 }],
@@ -294,16 +314,21 @@ function fixShellMatchers() {
     } catch (e) { console.warn("hook shell migration", e.message); }
   }
 }
-function uninstall() {
-  for (const { t, s } of targets().map(t => ({ t, s: readJson(t.file) }))) {
+function uninstall(only) {
+  for (const { t, s } of targets(only).map(t => ({ t, s: readJson(t.file) }))) {
     if (!s.hooks) continue;
+    let changed = false;
     for (const ev of Object.keys(s.hooks)) {
-      s.hooks[ev] = withoutIslet(s.hooks[ev]);
-      if (!s.hooks[ev].length) delete s.hooks[ev];
+      const next = withoutIslet(s.hooks[ev], !!only);
+      if (JSON.stringify(next) === JSON.stringify(s.hooks[ev])) continue;
+      changed = true;
+      if (next.length) s.hooks[ev] = next;
+      else delete s.hooks[ev];
     }
+    if (!changed) continue;
     if (!Object.keys(s.hooks).length) delete s.hooks;
     writeJsonAtomic(t.file, s);
   }
 }
 
-module.exports = { start, answer, status, codex, install, uninstall, fixPermissionTimeouts, fixShellMatchers, installed, installedBefore, buildEvent, pickSessions, summarize, ensureToken: hookAuth.ensureToken };
+module.exports = { start, answer, releaseAgent, status, codex, install, uninstall, fixPermissionTimeouts, fixShellMatchers, installed, installedBefore, buildEvent, pickSessions, summarize, ensureToken: hookAuth.ensureToken };

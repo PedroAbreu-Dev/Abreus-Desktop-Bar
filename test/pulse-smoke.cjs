@@ -46,7 +46,8 @@ ipcMain.handle("aiLimits", () => {
     codex.plan.week.resetsAt = now - hour;
   }
   if (aiFixture === "empty") return { checked:now, connected:false, claude:{}, codex:{} };
-  return { claude, codex, checked:now, connected:true };
+  if (aiFixture === "codex") return { claudeEnabled:false, codex, checked:now, connected:true };
+  return { claudeEnabled:true, claude, codex, checked:now, connected:true };
 });
 const changes = [], devCalls = [];
 let selected = null;
@@ -327,6 +328,25 @@ app.whenReady().then(async () => {
   await click("#aiRefresh");
   await checkAi("ai-empty");
   assert.match(await aiText(), /Nenhum uso/);
+  aiFixture = "codex";
+  send("aiChanged", false);
+  await checkAi("ai-codex");
+  assert.ok(await visible("#aiSettings"));
+  assert.doesNotMatch(await aiText(), /Claude|Histórico parcial/);
+  assert.match(await aiText(), /35,4 mil tokens hoje/);
+  await click("#aiUsage");
+  await checkAi("ai-codex-usage");
+  assert.equal(await run('document.querySelectorAll(".aiDay .ai-codex").length'), 7);
+  assert.doesNotMatch(await run('document.getElementById("aiBody").outerHTML'), /claude|NaN|Histórico parcial/i);
+  await click(".aiDay");
+  assert.match(await aiText(), /17 mil tokens/);
+  await click("#aiSessions");
+  assert.doesNotMatch(await aiText(), /Claude/);
+  await click("#aiOverview");
+  aiFixture = "active";
+  send("aiChanged", true);
+  await delay(130);
+  assert.match(await aiText(), /Claude Code/);
   await click("#aiClose");
   assert.ok(!await visible("#barPopup"));
   assert.ok(await run('!!document.querySelector("#aiPanel #aiView")'));

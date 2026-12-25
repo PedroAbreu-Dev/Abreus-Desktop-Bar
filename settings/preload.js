@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("settings", {
+  onShowAgents: fn => ipcRenderer.on("showAgents", () => fn()),
   load: () => ipcRenderer.invoke("settings:load"),
   onCalendarStatus: fn => ipcRenderer.on("calendarStatus", (_, ev) => fn(ev)),
   onBridgeStatus: fn => ipcRenderer.on("bridgeStatus", (_, error) => fn(error)),

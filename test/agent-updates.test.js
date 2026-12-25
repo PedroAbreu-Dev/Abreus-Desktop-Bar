@@ -34,4 +34,7 @@ test("only agents with a config folder in the home directory are watched", () =>
   assert.deepStrictEqual(installed(home), []);
   fs.mkdirSync(path.join(home, ".codex"));
   assert.deepStrictEqual(installed(home), ["codex"]);
+  fs.mkdirSync(path.join(home, ".claude"));
+  assert.deepStrictEqual(installed(home, false), ["codex"]);
+  fs.rmSync(home, { recursive:true, force:true });
 });

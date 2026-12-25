@@ -18,7 +18,7 @@ function aiChart(providers, now) {
   return Array.from({length:7}, () => {
     const start = +date, counts = providers.map(p => p?.days?.find(d => d.start === start)?.tokens || 0);
     date.setDate(date.getDate() + 1);
-    return { start, counts, sum:counts[0] + counts[1] };
+    return { start, counts, sum:counts.reduce((sum, n) => sum + n, 0) };
   });
 }
 if (typeof module !== "undefined") module.exports = { aiRemaining, aiWindow, aiChart };
@@ -26,7 +26,8 @@ if (typeof module !== "undefined") module.exports = { aiRemaining, aiWindow, aiC
 function createAgentsPanel(getSessions, closeClassic) {
   const view = $("aiView"), body = $("aiBody"), badge = $("barAi"), bridge = window.bridge;
   const tabs = [...$("aiTabs").children];
-  const providers = ["claude", "codex"], names = { claude:"Claude Code", codex:"Codex" };
+  let providers = ["codex"];
+  const names = { claude:"Claude Code", codex:"Codex" };
   const statuses = { working:"Em execução", waiting:"Aguardando você", done:"Concluído" };
   const clock = t => new Date(t).toLocaleTimeString("pt-BR", { hour:"2-digit", minute:"2-digit" });
   const date = t => new Date(t).toLocaleDateString("pt-BR", { day:"2-digit", month:"2-digit" });
@@ -41,7 +42,9 @@ function createAgentsPanel(getSessions, closeClassic) {
   const amount = n => el("span", { textContent:compact(n), title:number(n) + " tokens" });
   let report, selected = 0, day = null, open = false, host, timer, seq = 0, busy = false, error = false;
   const go = i => { selected = i; render(); body.scrollTop = 0; };
-  const settings = () => { $("aiClose").click(); bridge.openSettings(); };
+  const settings = () => { $("aiClose").click(); bridge.openSettings("agents"); };
+  const activeSessions = () => getSessions().filter(s => providers.includes(s.agent || "claude"));
+  const agentNames = () => providers.map(key => names[key]).join(" e do ");
   function quota(label, data) {
     const w = aiWindow(data, Date.now());
     const line = box("aiQuota", text(label));
@@ -83,8 +86,8 @@ function createAgentsPanel(getSessions, closeClassic) {
       }
       cards.push(card);
     }
-    const active = getSessions().filter(s => s.status === "working").length;
-    const waiting = getSessions().filter(s => s.status === "waiting").length;
+    const active = activeSessions().filter(s => s.status === "working").length;
+    const waiting = activeSessions().filter(s => s.status === "waiting").length;
     const pulse = button(waiting ? waiting + " aguardando você  ›" : active ? active + " em execução  ›" : "Ver sessões  ›", () => go(2));
     const today = aiChart(providers.map(k => report?.[k]), Date.now()).at(-1);
     const label = today.sum ? compact(today.sum) + " tokens hoje" : "Consumo local";
@@ -95,13 +98,13 @@ function createAgentsPanel(getSessions, closeClassic) {
     const stats = providers.map(k => report?.[k]);
     const series = aiChart(stats, Date.now());
     if (!series.some(d => d.sum) && !stats.some(p => p?.week?.samples)) {
-      return [empty("Sem consumo registrado", "O gráfico usa contagens de tokens nos registros locais do Claude Code e do Codex. Limites do plano não informam quantos tokens foram usados.")];
+      return [empty("Sem consumo registrado", "O gráfico usa os registros locais do " + agentNames() + ". Os limites do plano não informam quantos tokens foram usados.")];
     }
     const max = Math.max(1, ...series.map(d => d.sum));
     const bars = box("aiBars");
     for (const d of series) {
       const b = button("", () => { day = day === d.start ? null : d.start; render(); }, "aiDay");
-      b.title = date(d.start) + " · Claude " + number(d.counts[0]) + " · Codex " + number(d.counts[1]);
+      b.title = [date(d.start), ...providers.map((key,i) => names[key] + " " + number(d.counts[i]))].join(" · ");
       b.setAttribute("aria-label", b.title);
       b.setAttribute("aria-pressed", String(day === d.start));
       const col = box("aiStack");
@@ -112,7 +115,7 @@ function createAgentsPanel(getSessions, closeClassic) {
       });
       b.append(col, text(d === series.at(-1) ? "Hoje" : date(d.start))); bars.append(b);
     }
-    const items = stats.map(s => day ? s?.days.find(d => d.start === day) : s?.days.reduce((a,d) => {
+    const items = stats.map(s => day ? s?.days?.find(d => d.start === day) : s?.days?.reduce((a,d) => {
       for (const k of ["tokens", "cached", "output", "input", "samples"]) a[k] += d[k];
       return a;
     }, { tokens:0, cached:0, output:0, input:0, samples:0 }));
@@ -127,17 +130,17 @@ function createAgentsPanel(getSessions, closeClassic) {
     });
     const models = stats.map((s,i) => s?.model ? names[providers[i]] + " · " + s.model : "").filter(Boolean);
     return [box("aiCard", title, bars), table,
-      ...(!day && models.length ? [note("Últimos modelos registrados — " + models.join("  /  "))] : []),
+      ...(!day && models.length ? [note((models.length === 1 ? "Último modelo registrado — " : "Últimos modelos registrados — ") + models.join("  /  "))] : []),
       note("Total local de entrada e saída. Leituras de cache ficam à parte. Clique em um dia para ver os detalhes.")];
   }
   function empty(title, sub) {
     return box("aiEmpty", text(title, "aiTotal"), note(sub), button("Ajustes da barra…", settings));
   }
   function sessionCards() {
-    const list = [...getSessions()].sort((a, b) => (b.status === "waiting") - (a.status === "waiting"));
+    const list = activeSessions().sort((a, b) => (b.status === "waiting") - (a.status === "waiting"));
     const link = report?.bridgeError ? "Verifique a conexão" : report?.connected ? "Integração ativa" : "Integração desativada";
     const header = box("aiHeading", note("Projetos recentes · 30 min"), button(link + "  ›", settings));
-    if (!list.length) return [header, empty("Nenhuma sessão recente", "Abra um projeto no Claude Code ou Codex. Para acompanhar o status em tempo real, confira a integração nos ajustes.")];
+    if (!list.length) return [header, empty("Nenhuma sessão recente", "Abra um projeto no " + providers.map(k => names[k]).join(" ou no ") + ". Para acompanhar o status em tempo real, confira a integração nos ajustes.")];
     return [header, ...list.map(s => {
       const key = s.agent === "codex" ? "codex" : "claude";
       const state = text(statuses[s.status] || "Recente", "aiState");
@@ -181,14 +184,14 @@ function createAgentsPanel(getSessions, closeClassic) {
     body.scrollTop = offset;
     if (focus) [...body.querySelectorAll("[aria-label]")].find(b => b.getAttribute("aria-label") === focus)?.focus({ preventScroll:true });
   }
-  function activity() {
-    const sessions = getSessions();
+  function activity(redraw = true) {
+    const sessions = activeSessions();
     $("aiN").textContent = sessions.length || "";
     const waiting = sessions.some(s => s.status === "waiting");
     badge.classList.toggle("aiWaiting", waiting);
     badge.title = waiting ? "Agentes de IA · Aguardando você" : "Agentes de IA";
     badge.setAttribute("aria-label", badge.title);
-    if (selected !== 1) render();
+    if (redraw && selected !== 1) render();
   }
   async function refresh(localOnly) {
     if (busy || !open) return;
@@ -200,6 +203,8 @@ function createAgentsPanel(getSessions, closeClassic) {
     busy = false; error = !next;
     if (next) {
       report = next;
+      providers = next.claudeEnabled ? ["claude", "codex"] : ["codex"];
+      activity(false);
       if (day && !next.claude?.days?.some(d => d.start === day) && !next.codex?.days?.some(d => d.start === day)) day = null;
     }
     render();
@@ -239,6 +244,14 @@ function createAgentsPanel(getSessions, closeClassic) {
     };
   });
   $("aiRefresh").onclick = () => refresh(false);
-  bridge.onClaude(activity);
+  $("aiSettings").onclick = settings;
+  bridge.onClaude(() => activity());
+  bridge.onAiChanged(claudeEnabled => {
+    seq++; busy = false; error = false;
+    report = null;
+    providers = claudeEnabled ? ["claude", "codex"] : ["codex"];
+    activity(false);
+    if (open) refresh(false);
+  });
   return { open:show, close };
 }

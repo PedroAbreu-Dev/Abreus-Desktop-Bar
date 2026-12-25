@@ -42,7 +42,7 @@ async function save() {
     if (mine === saves) fill(saved, since); // a newer save's answer is still to come
     const problem = Object.values(saved.problems || {})[0];
     if (problem) shown = 8000;
-    status.textContent = problem || "Saved.";
+    status.textContent = problem || "Salvo.";
   } catch (e) {
     status.textContent = `Couldn't save: ${e.message}`;
   }
@@ -96,7 +96,7 @@ function calendarStatus(ev) {
 window.settings.onCalendarStatus?.(calendarStatus);
 function bridgeStatus(error) {
   const el = document.getElementById("bridgeStatus");
-  el.textContent = error ? `Not working right now: ${error}. Abreus Desktop Bar keeps trying.` : "";
+  el.textContent = error ? `Integração indisponível. A barra tentará novamente. ${error}` : "";
   el.hidden = !error;
 }
 window.settings.onBridgeStatus?.(bridgeStatus);

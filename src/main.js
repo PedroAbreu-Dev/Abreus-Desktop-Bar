@@ -77,7 +77,7 @@ const mixer = require("./mixer");
 const recording = require("./recording");
 const studio = require("./theme-studio");
 const configPath = () => path.join(app.getPath("userData"), "config.json");
-const DEFAULTS = { deviceMode: "auto", reserveBar: true, barStyle: "dark", spotifyClientId: "", calendarIcsUrl: "", displayId: null, notifications: false, githubNotify: false, githubLive: false, hideInFullscreen: true, lyrics: true, permissionWaitSeconds: 8, dnd: false, dndFrom: "", dndTo: "", dndSkipUntil: 0, clipboardHistory: false, volumeHud: true, focusDnd: true, universalSearch: true, weatherCity: "", weatherUnit: "C", downloadsFolder: "", size: "normal", accent: "album", idleHide: false, hideWindowsBanners: false, powerAnim: true, powerAnimStyle: "subtle", themeBase: "midnight", pillShape: "mac", motion: "bouncy", pet: false, userName: "", customPet: "", screenshotShelf: false, agentUpdates: false, agentHooks: false, searchShortcutVersion: 1 };
+const DEFAULTS = { deviceMode: "auto", reserveBar: true, barStyle: "dark", spotifyClientId: "", calendarIcsUrl: "", displayId: null, notifications: false, githubNotify: false, githubLive: false, hideInFullscreen: true, lyrics: true, permissionWaitSeconds: 8, dnd: false, dndFrom: "", dndTo: "", dndSkipUntil: 0, clipboardHistory: false, volumeHud: true, focusDnd: true, universalSearch: true, weatherCity: "", weatherUnit: "C", downloadsFolder: "", size: "normal", accent: "album", idleHide: false, hideWindowsBanners: false, powerAnim: true, powerAnimStyle: "subtle", themeBase: "midnight", pillShape: "mac", motion: "bouncy", pet: false, userName: "", customPet: "", screenshotShelf: false, agentUpdates: false, agentHooks: false, claudeEnabled: false, searchShortcutVersion: 1 };
 let config = { ...DEFAULTS };
 // only a missing file is created; one that can't be read or parsed (a hand edit in
 // progress, a half-written save) is left alone and the current settings stay in use.
@@ -94,6 +94,8 @@ function loadConfig() {
     if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error("not an object");
     const checked = checkConfig(v, DEFAULTS);
     config = checked.config;
+    // An older opt-in connected both CLIs. Keep that selection until it is edited.
+    if (!Object.hasOwn(v, "claudeEnabled") && config.agentHooks) config.claudeEnabled = true;
     if (checked.invalid.length) {
       console.warn("config: using defaults for invalid settings:", checked.invalid.join(", "));
       // the next save rewrites these, so keep what the user typed
@@ -440,26 +442,34 @@ function readSession(t, entries) {
 }
 // ---- plan limits and usage for the AI coding panel ----
 const { usageReader } = require("./ai-reader");
-const aiReader = usageReader(projectsDir, path.join(os.homedir(), ".codex", "sessions"));
+let aiReader;
+const codexDir = path.join(os.homedir(), ".codex", "sessions");
 // Uses the login Claude Code already keeps; the token only ever goes to api.anthropic.com.
 // Never refreshed here: an expired token just means no percentages until Claude Code renews it.
 let planCache = { at: 0, v: null };
+let planRequest;
 async function claudePlan() {
   if (Date.now() - planCache.at < 60000) return planCache.v;
-  planCache.at = Date.now();
+  const cache = planCache;
+  const request = planRequest = new AbortController();
+  cache.at = Date.now();
   try {
     const c = JSON.parse(await fs.promises.readFile(path.join(os.homedir(), ".claude", ".credentials.json"), "utf8")).claudeAiOauth;
-    if (!c?.accessToken || (c.expiresAt && c.expiresAt < Date.now())) return (planCache.v = null);
-    const r = await fetch("https://api.anthropic.com/api/oauth/usage", { headers: { Authorization: `Bearer ${c.accessToken}`, "anthropic-beta": "oauth-2025-04-20" }, signal: AbortSignal.timeout(8000) });
-    planCache.v = r.ok ? usage.claudeLimits(await r.json()) : null;
-  } catch { planCache.v = null; }
-  return planCache.v;
+    if (request.signal.aborted || !c?.accessToken || (c.expiresAt && c.expiresAt < Date.now())) return (cache.v = null);
+    const r = await fetch("https://api.anthropic.com/api/oauth/usage", { headers: { Authorization: `Bearer ${c.accessToken}`, "anthropic-beta": "oauth-2025-04-20" }, signal: AbortSignal.any([request.signal, AbortSignal.timeout(8000)]) });
+    cache.v = r.ok ? usage.claudeLimits(await r.json()) : null;
+  } catch { cache.v = null; }
+  return cache.v;
 }
 ipcMain.handle("aiLimits", async (event, localOnly) => {
   if (event.sender !== win?.webContents) return null;
-  const [[claude, codex], plan] = await Promise.all([aiReader.read(), localOnly ? planCache.v : claudePlan()]);
+  const { claudeEnabled } = config;
+  aiReader ||= usageReader(claudeEnabled ? projectsDir : null, codexDir);
+  const [[claude, codex], plan] = await Promise.all([aiReader.read(), !claudeEnabled || localOnly ? planCache.v : claudePlan()]);
+  if (claudeEnabled !== config.claudeEnabled) return null;
   return {
-    claude: claude && { ...claude, plan: plan && { ...plan, at: planCache.at } },
+    claudeEnabled,
+    ...(claudeEnabled && { claude: claude && { ...claude, plan: plan && { ...plan, at: planCache.at } } }),
     codex, checked: Date.now(), connected: hooksOn(), bridgeError: !!bridgeError,
   };
 });
@@ -484,10 +494,11 @@ function readClaude({ force = false, full = false } = {}) {
     return claudeRun;
   }
   claudeRun = (async () => {
-    const recent = (await recentTranscripts(full)).slice(0, 12);
+    const recent = config.claudeEnabled ? (await recentTranscripts(full)).slice(0, 12) : [];
     for (const p of sessionCache.keys()) if (!recent.some(t => t.p === p)) sessionCache.delete(p);
     const claude = await Promise.all(recent.map(async t => readSession(t, await transcriptEntries(t))));
-    const sessions = bridge.pickSessions([...claude, ...codexSessions()].filter(Boolean));
+    if (!config.agentHooks) return;
+    const sessions = bridge.pickSessions([...(config.claudeEnabled ? claude : []), ...codexSessions()].filter(Boolean));
     const key = JSON.stringify(sessions);
     knownCwds = new Set(sessions.map(s => s.cwd).filter(Boolean));
     if (force || key !== lastClaude) { lastClaude = key; send("claude", sessions); }
@@ -508,18 +519,26 @@ function setBridgeError(msg) {
 }
 let bridgeStarted = false;
 // Existing developer hooks are shared. Their opt-in is local to Pulse.
-const hooksOn = () => config.agentHooks === true && bridge.installed();
-function setHooks(enabled) {
-  if (enabled) bridge.install();
-  else if (config.agentHooks) bridge.uninstall();
+const hooksOn = () => config.agentHooks === true && (bridge.installed("codex") || (config.claudeEnabled && bridge.installed("claude")));
+function setHooks(enabled, includeClaude = config.claudeEnabled) {
+  if (enabled && !hooksOn()) bridge.install(includeClaude ? undefined : "codex");
+  else if (enabled && includeClaude !== config.claudeEnabled) {
+    if (includeClaude) bridge.install("claude");
+    else bridge.uninstall("claude");
+  } else if (!enabled && config.agentHooks) bridge.uninstall(config.claudeEnabled ? undefined : "codex");
   config.agentHooks = enabled;
+  config.claudeEnabled = includeClaude;
   saveConfig();
   if (enabled) startBridge();
-  else { lastClaude = ""; knownCwds.clear(); send("claude", []); }
+  else {
+    for (const agent of ["claude", "codex"]) bridge.releaseAgent(agent, id => send("permissionGone", id));
+    bridge.codex.clear(); lastClaude = ""; knownCwds.clear(); send("claude", []);
+  }
 }
 function startBridge() {
   if (bridgeStarted) return;
   const started = bridge.start({
+    accepts: agent => config.agentHooks && (agent === "codex" || config.claudeEnabled),
     onState: setBridgeError,
     // a session we don't know yet (new or resumed transcript) needs a full walk to be found
     onStatus: session => readClaude({ force: true, full: !bridge.codex.has(session) && ![...transcriptCandidates].some(p => path.basename(p, ".jsonl") === session) }),
@@ -971,7 +990,7 @@ ipcMain.on("openLink", (_, url) => { try { if (/^https?:$/.test(new URL(url).pro
 
 // ---- timer tool: the same timers as the tray menu ----
 ipcMain.on("stopwatchToggle", () => toggleStopwatch());
-ipcMain.on("openSettings", () => openSettings());
+ipcMain.on("openSettings", (_, section) => openSettings(section));
 
 // ---- system tool: CPU (since the last call), memory, disk and uptime ----
 let lastCpu = os.cpus();
@@ -995,14 +1014,19 @@ const EMPTY_PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAA
 // ---- settings window ----
 let settingsWin = null;
 const APP_ICON = path.join(__dirname, "..", "settings", "abreus.ico");
-function openSettings() {
-  if (settingsWin && !settingsWin.isDestroyed()) return settingsWin.focus();
+function openSettings(section) {
+  const showAgents = () => settingsWin.webContents.send("showAgents");
+  if (settingsWin && !settingsWin.isDestroyed()) {
+    if (section === "agents") showAgents();
+    return settingsWin.focus();
+  }
   settingsWin = new BrowserWindow({
     width: 780, height: 620, title: "Abreus Desktop Bar · Ajustes", icon: APP_ICON, backgroundColor: "#0b0b0c", autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, "..", "settings", "preload.js") },
   });
   const settingsPage = path.join(__dirname, "..", "settings", "settings.html");
   windowGuard.guard(settingsWin, settingsPage);
+  if (section === "agents") settingsWin.webContents.once("did-finish-load", showAgents);
   settingsWin.loadFile(settingsPage);
 }
 let calendarState = null;
@@ -1058,13 +1082,15 @@ function saveSettings(v) {
     downloadsFolder: str(v.downloadsFolder, 500), clipboardHistory: !!v.clipboardHistory, volumeHud: !!v.volumeHud, focusDnd: !!v.focusDnd, universalSearch: !!v.universalSearch,
     screenshotShelf: !!v.screenshotShelf, agentUpdates: !!v.agentUpdates,
   };
-  config = next;
+  const includeClaude = v.claudeEnabled ?? config.claudeEnabled;
+  if (!!v.hooks !== hooksOn() || (includeClaude === true) !== config.claudeEnabled) {
+    try { setHooks(!!v.hooks, includeClaude === true); } finally { buildMenu(); }
+  }
+  config = { ...next, agentHooks:config.agentHooks, claudeEnabled:config.claudeEnabled };
   updateLyrics();
   saveConfig(); // the settings-file watcher applies the rest
   applyServices();
   if (!!v.login !== login()) setLogin(!!v.login);
-  // a hooks file Islet can't read is reported in the settings window ("Couldn't save: …")
-  if (!!v.hooks !== hooksOn()) { try { setHooks(!!v.hooks); } finally { buildMenu(); } }
   buildMenu();
   return { ...settingsView(), ...(calendarLink === null && { problems: { calendarIcsUrl: "That isn't a calendar link, so the previous one was kept. The rest is saved." } }) };
 }
@@ -1086,7 +1112,7 @@ function openWelcome() {
 }
 ipcMain.handle("welcome:finish", (_, v) => {
   if (!welcomePending) return;
-  if (v.hooks) bridge.install();
+  if (v.hooks) bridge.install("codex");
   config.agentHooks = !!v.hooks;
   if (v.login) setLogin(true);
   config.notifications = !!v.notifications;
@@ -1178,14 +1204,22 @@ function startGithubServices() {
 }
 let applied = null;
 function applyServices() {
-  const now = { ics: config.calendarIcsUrl, wx: [config.weatherCity, config.weatherUnit].join("|"), dl: config.downloadsFolder, shots: config.screenshotShelf, agents: config.agentUpdates, githubNotify: config.githubNotify, githubLive: config.githubLive, focusDnd: config.focusDnd };
+  const now = { ics: config.calendarIcsUrl, wx: [config.weatherCity, config.weatherUnit].join("|"), dl: config.downloadsFolder, shots: config.screenshotShelf, agents: config.agentUpdates, claude:config.claudeEnabled, hooks:config.agentHooks, githubNotify: config.githubNotify, githubLive: config.githubLive, focusDnd: config.focusDnd };
   if (!applied) { applied = now; return; } // first run: started by did-finish-load / startDownloads()
   if (now.githubNotify !== applied.githubNotify || now.githubLive !== applied.githubLive) startGithubServices();
   if (now.ics !== applied.ics) calendar.poll(config.calendarIcsUrl, publishCalendar);
   if (now.wx !== applied.wx) startWeather();
   if (now.dl !== applied.dl) startDownloads();
   if (now.shots !== applied.shots) startScreenshots();
-  if (now.agents !== applied.agents) startAgentUpdates();
+  if (now.agents !== applied.agents || now.claude !== applied.claude) startAgentUpdates();
+  if (now.claude !== applied.claude) {
+    aiReader?.close(); aiReader = null;
+    planRequest?.abort(); planCache = { at:0, v:null };
+    lastFullScan = 0; sessionCache.clear(); transcriptCandidates.clear();
+    if (!now.claude) bridge.releaseAgent("claude", id => send("permissionGone", id));
+    readClaude({ force:true, full:true });
+  }
+  if (now.claude !== applied.claude || now.hooks !== applied.hooks) send("aiChanged", now.claude);
   // the Focus DND setting applies to the phase already running (#201); manual/scheduled DND is separate
   if (now.focusDnd !== applied.focusDnd) { focusDnd = pomodoro.wantsDnd(pomo, config.focusDnd && timerEnd > Date.now()); sendDnd(); }
   applied = now;
@@ -1201,7 +1235,7 @@ function startDownloads() {
 // a toast when Claude Code or Codex publishes a new release
 function startAgentUpdates() {
   if (!config.agentUpdates) return agentUpdates.stop();
-  agentUpdates.start(app.getPath("userData"), u => send("agentUpdate", u));
+  agentUpdates.start(app.getPath("userData"), u => send("agentUpdate", u), agentUpdates.installed(os.homedir(), config.claudeEnabled));
 }
 // a new screenshot goes on the shelf, ready to drag into a chat or send with Phone drop
 function startScreenshots() {
@@ -1361,7 +1395,7 @@ function buildMenu() {
         },
       },
     {
-      label: "Connect to Claude Code and Codex", type: "checkbox", checked: hooksOn(),
+      label: config.claudeEnabled ? "Acompanhar sessões do Codex e do Claude Code" : "Acompanhar sessões do Codex", type: "checkbox", checked: hooksOn(),
       click: () => { try { setHooks(!hooksOn()); } catch (e) { dialog.showErrorBox("Abreus Desktop Bar couldn't change the hooks", e.message); } buildMenu(); },
     },
     ...(bridgeError && hooksOn() ? [{ label: `No agent status: ${bridgeError}`, enabled: false }] : []),
@@ -1420,7 +1454,7 @@ function startDesktopBar() {
   win.webContents.on("did-finish-load", () => {
     if (lastSystem) send("system", lastSystem);
     sendPower();
-    iconFor = null; lastMediaLine = ""; readClaude({ force: true }); refreshSpotifyExtras(); send("timerLabel", timerLabel); send("timer", timerEnd); send("stopwatch", stopwatchStart); announceFinished(); sendDnd(true); send("shelf", shelf); sendTheme(); lyricsNow.resend();
+    iconFor = null; lastMediaLine = ""; send("aiChanged", config.claudeEnabled); readClaude({ force: true }); refreshSpotifyExtras(); send("timerLabel", timerLabel); send("timer", timerEnd); send("stopwatch", stopwatchStart); announceFinished(); sendDnd(true); send("shelf", shelf); sendTheme(); lyricsNow.resend();
     sendClips();
     if (!welcomePending && config.searchShortcutVersion !== 1) { send("searchDone", "Search now uses Ctrl+Alt+Space; Alt+Space stays with Windows."); config.searchShortcutVersion = 1; saveConfig(); }
     send("devices", btDevices);

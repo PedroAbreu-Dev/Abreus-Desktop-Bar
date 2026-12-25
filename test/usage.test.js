@@ -155,3 +155,16 @@ test("streaming preserves records across block boundaries, large attachments and
   assert.equal(result.week.tokens,37);
   assert.equal(result.partial,false);
 });
+
+test("a disabled Claude provider is excluded from the worker and from daily chart totals", async t => {
+  const { root, write } = await usageFixture(t);
+  const reader = require("../src/ai-reader").usageReader(null, root);
+  try {
+    await write(sample(300,now) + "\n" + recorded(100,now));
+    const [claude, codex] = await reader.read(now);
+    assert.equal(claude,null);
+    const today = aiChart([codex],now).at(-1);
+    assert.deepEqual(today.counts,[32]);
+    assert.equal(today.sum,32);
+  } finally { await reader.close(); }
+});

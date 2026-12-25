@@ -4,10 +4,10 @@ const { Worker, isMainThread, parentPort, workerData } = require("node:worker_th
 
 if (!isMainThread && workerData?.barUsage) {
   const { localReader } = require("./ai-metrics");
-  const claude = localReader(workerData.claude, "claude");
+  const claude = workerData.claude ? localReader(workerData.claude, "claude") : null;
   const codex = localReader(workerData.codex, "codex");
   parentPort.on("message", async now => {
-    const reports = await Promise.all([claude(now).catch(() => null), codex(now).catch(() => null)]);
+    const reports = await Promise.all([claude ? claude(now).catch(() => null) : null, codex(now).catch(() => null)]);
     parentPort.postMessage(reports);
   });
 }

@@ -25,6 +25,7 @@ function startBridge(options = {}) {
     onPermission: p => permissions.push(p),
     onPermissionGone: id => gone.push(id),
     permissionWait: options.permissionWait,
+    accepts: options.accepts,
   }); }
   finally { http.createServer = realCreate; }
   return { bridge, seen, permissions, gone, post: (body, proof) => send(handler, body, proof).code, request: (body, proof) => send(handler, body, proof) };
@@ -158,4 +159,14 @@ test("a taken port is reported and tried again (#349)", t => {
   assert.strictEqual(listens, 2);
   server.emit("listening");
   assert.strictEqual(states[1], "");
+});
+
+test("Codex-only bridge ignores explicit and legacy Claude events without holding requests", () => {
+  const { bridge, seen, post } = startBridge({ accepts:agent => agent === "codex" });
+  assert.equal(post(STOP),200);
+  assert.equal(post(JSON.stringify({event:"PermissionRequest",agent:"claude",session:"a",tool:"Bash",toolInput:{command:"echo ok"}})),200);
+  assert.deepStrictEqual(seen,[]);
+  assert.strictEqual(bridge.status.size,0);
+  assert.equal(post(JSON.stringify({event:"Stop",agent:"codex",session:"b"})),200);
+  assert.strictEqual(seen.length,1);
 });

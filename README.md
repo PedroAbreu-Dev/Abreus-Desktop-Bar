@@ -21,9 +21,13 @@ Feche o Islet ou o Pulse pelo menu da bandeja (**Quit**) para liberar os atalhos
 
 No formato **MacBook**, clique no robô à esquerda de `</>` ou abra **Ferramentas → Agentes de IA**. O ponto laranja indica que uma sessão está esperando sua resposta.
 
+O Codex é o agente padrão. Para usar também o Claude, clique nos seletores ao lado de atualizar e ative **Ajustes → Agentes de IA → Incluir Claude Code**. Perfis que já tinham os dois agentes conectados mantêm essa escolha até você alterá-la. Ao desligar o Claude, a barra deixa de consultar seu plano, seu histórico e suas atualizações. Se a integração de sessões estiver ligada, a barra remove apenas os próprios hooks do Claude e mantém o Codex conectado.
+
 **Visão geral** mostra os limites de cinco horas e da semana quando disponíveis. A barra representa a parcela usada. Passe o mouse sobre a contagem regressiva para ver o dia e a hora da renovação. Os percentuais vêm da consulta do Claude Code ou do último registro de limites do Codex. Uma leitura ausente ou vencida aparece sinalizada.
 
-![Limites simulados do Claude Code e do Codex](docs/ai-overview.jpg)
+![Painel padrão apenas com o Codex e dados simulados](docs/ai-codex.jpg)
+
+![Painel com o Claude Code ativado e dados simulados](docs/ai-overview.jpg)
 
 **Consumo** compara os sete dias do calendário local, incluindo hoje. Clique em um dia para ver os detalhes e em **Ver 7 dias** para voltar. O total soma entrada e saída, incluindo gravações de cache. As leituras de cache aparecem em uma coluna separada. O histórico reflete apenas os registros disponíveis neste computador e pode ser parcial. Ele não permite calcular o valor da fatura nem quantas mensagens ainda cabem no plano.
 

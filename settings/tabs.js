@@ -22,3 +22,4 @@ document.querySelector("[role=tablist]").addEventListener("keydown", e => {
 let lastTab = "";
 try { lastTab = localStorage.settingsTab || ""; } catch {}
 showTab(lastTab);
+window.settings?.onShowAgents?.(() => showTab("agents"));
