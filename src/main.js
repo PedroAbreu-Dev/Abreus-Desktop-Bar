@@ -948,23 +948,31 @@ ipcMain.handle("linksSave", (_, list) => saveResult("links", () => saveLinks(app
 ipcMain.on("copyText", (_, t) => { if (typeof t === "string" && t.length <= 100) clipboard.writeText(t); });
 // ---- dev panel: git, local ports, snippets, clipboard decoding (dev-tools.js) ----
 const runOut = (cmd, args, opts = {}) => new Promise(resolve => execFile(cmd, args, { windowsHide: true, timeout: 8000, maxBuffer: 4e6, ...opts }, (err, out) => resolve(err ? null : String(out))));
-ipcMain.handle("devGit", async (_, cwd) => {
-  if (typeof cwd !== "string" || !cwd || !path.isAbsolute(cwd)) return null;
-  try { if (!fs.statSync(cwd).isDirectory()) return null; } catch { return null; }
-  const out = await runOut("git", ["status", "--porcelain=v2", "--branch", "-z"], { cwd });
-  if (out === null) return null;
-  return { ...devTools.parseGit(out), repo: path.basename(cwd), cwd };
+const devProject = require("./dev-project").createDevProject(app.getPath("userData"), runOut, async () => {
+  const result = await dialog.showOpenDialog(win, { title: "Escolher repositório Git", properties: ["openDirectory"] });
+  return result.canceled ? null : result.filePaths[0];
+});
+ipcMain.handle("devGit", async (event, cwd, action) => {
+  if (event.sender !== win?.webContents) return { error: "unavailable" };
+  return devProject.status(projectToOpen(cwd, knownCwds), action);
 });
 let devPorts = [];
-ipcMain.handle("devPorts", async () => {
+async function listDevPorts() {
   const [net, tasks] = await Promise.all([runOut("netstat", ["-ano", "-p", "tcp"]), runOut("tasklist", ["/fo", "csv", "/nh"])]);
+  if (net === null || tasks === null) return null;
   const names = devTools.parseTasklist(tasks);
-  devPorts = devTools.parseNetstat(net).map(p => ({ ...p, name: names.get(p.pid) || "" })).filter(p => !devTools.SYSTEM_PROCESS.test(p.name));
-  return devPorts;
+  return devTools.parseNetstat(net).map(p => ({ ...p, name: names.get(p.pid) || "" })).filter(p => !devTools.SYSTEM_PROCESS.test(p.name));
+}
+ipcMain.handle("devPorts", async () => {
+  const list = await listDevPorts();
+  devPorts = list || [];
+  return list;
 });
-// only a process the panel just listed can be stopped, and never Islet itself
-ipcMain.handle("devKill", async (_, pid) => {
-  if (!devPorts.some(p => p.pid === pid) || pid === process.pid) return false;
+// A PID can be reused while the panel is open. Check that the listener is still there.
+ipcMain.handle("devKill", async (event, pid, port) => {
+  if (event.sender !== win?.webContents || pid === process.pid) return false;
+  const previous = devPorts.find(p => p.pid === pid && p.port === port);
+  if (!previous?.name || !(await listDevPorts())?.some(p => p.pid === pid && p.port === port && p.name === previous.name)) return false;
   return (await runOut("taskkill", ["/pid", String(pid), "/t", "/f"])) !== null;
 });
 ipcMain.on("devOpenPort", (_, port) => { if (Number.isInteger(port) && port > 0 && port < 65536) shell.openExternal(`http://localhost:${port}`); });
@@ -972,11 +980,16 @@ ipcMain.handle("snippetsGet", () => snippetsValue());
 // snippet saves answer like notes: { ok, value } or { ok: false, error }, and a failed add sends back
 // the list it meant to store, so the panel keeps the edit and can retry it (#256)
 ipcMain.handle("snippetsSave", (_, list) => saveResult("snippets", () => storeSnippets(list)));
-ipcMain.on("copySnippet", (_, t) => { if (typeof t === "string" && t.length <= 4000) { lastClip = t; clipboard.writeText(t).catch(e => console.warn("clipboard", e.message)); } });
+ipcMain.handle("devCopy", async (event, text) => {
+  if (event.sender !== win?.webContents || typeof text !== "string" || !text || text.length > 1000000) return false;
+  try { lastClip = text; await clipboard.writeText(text); return true; } catch { return false; }
+});
 ipcMain.handle("devDecode", async () => devTools.decode(await clipboard.readText()));
 ipcMain.handle("snippetFromClipboard", async () => {
-  const dir = app.getPath("userData"), text = String(await clipboard.readText()).trim();
-  if (!text) return { ok: true, value: snippetsValue() };
+  const text = String(await clipboard.readText());
+  if (!text.trim()) return { message: "Copie um texto primeiro" };
+  if (text.length > 4000) return { message: "Limite de 4.000 caracteres" };
+  if (snippetsValue().length >= 40) return { message: "Limite de 40 snippets" };
   const wanted = devTools.cleanSnippets([{ name: text.split(/\r?\n/)[0].slice(0, 60), text }, ...snippetsValue()]);
   const r = saveResult("snippets", () => storeSnippets(wanted));
   return r.ok ? r : { ...r, value: wanted };

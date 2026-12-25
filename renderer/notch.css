@@ -817,35 +817,6 @@ button.link:hover { background: var(--secondary); }
 .rowtime { flex: none; font-size: 12px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .notch.playing .rowtime { display: none; }
 
-/* ---- Dev panel: git, ports, snippets, clipboard decoding ---- */
-.dev { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.dev .dcol { display: flex; flex-direction: column; gap: 6px; min-height: 0; min-width: 0; }
-.dev h4 { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
-.dev h4 small { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dev h4 .link { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 400; }
-.gitline { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gitline b { color: var(--text); font-family: var(--mono); font-weight: 600; }
-.dev ul { flex: 0 1 auto; gap: 2px; }
-.gitfiles { max-height: 34%; }
-.gitfiles li, .ports li { display: flex; align-items: center; gap: 8px; font-size: 11.5px; padding: 3px 8px; border-radius: 6px; background: var(--card); box-shadow: inset 0 0 0 1px var(--border); min-width: 0; }
-.gitfiles li span, .ports li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 11px; }
-.gitfiles i { font-style: normal; font-weight: 700; width: 10px; text-align: center; font-family: var(--mono); }
-.gitfiles .cM { color: var(--warn); } .gitfiles .cA, .gitfiles .cN { color: var(--ok); } .gitfiles .cD { color: #ff453a; } .gitfiles .cR, .gitfiles .cU { color: #0a84ff; }
-.ports li b { font-family: var(--mono); color: var(--text); min-width: 52px; }
-.ports li .stop:hover { color: #ff453a; }
-.ports li.none, .decoded.none { color: var(--muted); background: none; box-shadow: none; font-family: inherit; }
-.snips { flex: 1 1 auto; max-height: 52%; }
-.snips li { display: flex; align-items: center; gap: 2px; }
-.snips .snip { flex: 1; min-width: 0; height: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 4px 8px; border-radius: 6px; background: var(--card); box-shadow: inset 0 0 0 1px var(--border); text-align: left; font: inherit; color: var(--text); transition: box-shadow .2s, background .2s; }
-.snips .snip:hover { background: var(--secondary); }
-.snips .snip b { font-size: 11.5px; font-weight: 600; }
-.snips .snip code { font-family: var(--mono); font-size: 10.5px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.snips .snip.copied { box-shadow: inset 0 0 0 1px var(--ok); }
-.snips .snip.copied b::after { content: " · Copied"; color: var(--ok); font-weight: 400; }
-.decoded { flex: 1; min-height: 40px; overflow: auto; margin: 0; padding: 6px 8px; border-radius: 6px; background: var(--card); box-shadow: inset 0 0 0 1px var(--border); font: 10.5px/1.45 var(--mono); color: #d4d4d8; white-space: pre-wrap; word-break: break-all; user-select: text; }
-.dev h4, .gitline { flex: none; }
-.dev li button.link { width: auto; flex: none; display: inline-block; padding: 2px 6px; }
-.dev .snips li button.snip { width: auto; display: flex; white-space: normal; }
 /* what an agent is doing right now, in the closed pill */
 .agentnow { margin-left: auto; font-size: 11px; color: var(--claude); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 130px; animation: agentIn .3s ease-out; }
 .agentnow[data-status="waiting"] { color: var(--warn); font-weight: 600; }
@@ -859,7 +830,6 @@ button.link:hover { background: var(--secondary); }
 /* dock buttons: a springy press */
 .dock button { transition: background .15s, color .15s, transform .35s var(--spring); }
 .dock button:active { transform: scale(.9); transition-duration: .08s; }
-.gitfiles li, .ports li { padding: 2px 8px; }
 /* dock: hovering a tool for a moment shows its name above it */
 .dock button.tip span { width: auto; height: auto; overflow: visible; clip-path: none; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 2px 8px; border-radius: 6px; background: var(--secondary); box-shadow: 0 0 0 1px var(--border), 0 4px 12px #0008; color: var(--text); font-size: 10.5px; font-weight: 600; pointer-events: none; z-index: 40; animation: tipIn .22s var(--spring); }
 @keyframes tipIn { from { opacity: 0; transform: translate(-50%, 4px) scale(.94); } }
@@ -883,26 +853,6 @@ button.link:hover { background: var(--secondary); }
   .qtiles button:hover, .qtiles button:active, .qmixbtn:active, .qmixer li button:active { transform: none; }
 }
 #focusStats { flex: 1; margin: 0 10px; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Dev panel: one section at a time behind tabs, each with the full height */
-.dtabs { display: flex; gap: 4px; padding: 2px; margin-bottom: 8px; border-radius: 8px; background: var(--card); box-shadow: inset 0 0 0 1px var(--border); flex: none; }
-.dtabs button { flex: 1; width: auto; height: 26px; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--muted); background: none; transition: background .15s, color .15s; }
-.dtabs button:hover { color: var(--text); }
-.dtabs button[aria-selected="true"] { background: var(--secondary); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
-.dtabs button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-.dtabs small { font-size: 10px; line-height: 16px; min-width: 16px; padding: 0 5px; border-radius: 8px; background: var(--border); color: var(--text); }
-.dtabs small:empty { display: none; }
-.dev { display: flex; flex-direction: column; }
-.dev .dsec { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
-.dev .dsec[hidden] { display: none; }
-.dev .dhead { display: flex; align-items: center; gap: 8px; flex: none; font-size: 12px; color: var(--muted); min-width: 0; }
-.dev .dhead small { margin-left: auto; color: var(--muted); }
-.dev .dhead .link { margin-left: auto; width: auto; }
-.dev ul, .dev .gitfiles, .dev .snips { flex: 1 1 auto; max-height: none; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
-.dev .gitfiles li, .dev .ports li { padding: 4px 10px; font-size: 12px; }
-.dev .gitfiles li span, .dev .ports li span { font-size: 12px; }
-.dev .snips .snip { padding: 6px 10px; }
-.dev .decoded { font-size: 11.5px; padding: 8px 10px; }
-
 /* Clipboard Actions */
 #clipList li.clipRow { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
 #clipList li.clipRow > button:first-child { flex: 1; width: auto; min-width: 0; }

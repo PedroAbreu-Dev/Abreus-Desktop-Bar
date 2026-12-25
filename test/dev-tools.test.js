@@ -175,18 +175,81 @@ test("github: newer activity on a known thread alerts once (#194)", () => {
 });
 
 test("Stop requires confirmation and Cancel disarms it (#344)", async () => {
-  const fs=require("fs"),path=require("path"),vm=require("vm"),source=fs.readFileSync(path.join(__dirname,"../renderer/notch.js"),"utf8"),calls=[];
-  const nodes={tabPortsN:{},portsList:{replaceChildren(...x){this.children=x;}}};
-  const el=(tag,props={},...kids)=>({...props,kids});
-  const context={$:id=>nodes[id],el,toast(){},window:{bridge:{devPorts:async()=>[{port:3000,pid:77,name:"node.exe"}],devKill:async pid=>{calls.push(pid);return true;}}}};
-  vm.runInNewContext(source.slice(source.indexOf("async function drawPorts()"),source.indexOf('$("portsRefresh").onclick')),context);
-  await context.drawPorts();const row=nodes.portsList.children[0],kill=row.kids[3],cancel=row.kids[4];
-  await kill.onclick();assert.deepStrictEqual(calls,[]);assert.match(kill.textContent,/node.exe.*77.*children/);
-  cancel.onclick();await kill.onclick();assert.deepStrictEqual(calls,[]);
-  await kill.onclick();assert.deepStrictEqual(calls,[77]);
+  const vm = require("node:vm"), calls = [];
+  const source = fs.readFileSync(path.join(__dirname, "../renderer/dev-panel.js"), "utf8");
+  const el = (tag, props = {}, ...children) => ({
+    ...props, children, setAttribute() {}, append(...kids) { this.children.push(...kids); },
+    replaceChildren(...kids) { this.children = kids; },
+  });
+  const nodes = { devContent: el(), devTabs: el("div", {}, el("button", { dataset:{tab:"ports"} })),
+    devRefresh: el(), devClose: el(), devMessage: el() };
+  const bridge = { devPorts: async () => [{ port:3000, pid:77, name:"node.exe" }],
+    devKill: async (...args) => { calls.push(args); return true; } };
+  vm.runInNewContext(source + "\ncreateDevPanel().open()", {
+    $: id => nodes[id], el, window:{bridge}, clearTimeout, setTimeout, localStorage:{getItem:() => "ports", setItem() {}},
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  const row = nodes.devContent.children[1].children[0];
+  row.children[3].onclick();
+  assert.deepStrictEqual(calls, []);
+  assert.match(row.children[0].textContent, /node.exe.*77.*subprocessos/);
+  row.children[1].onclick();
+  assert.equal(row.children[3].textContent, "Parar");
+  row.children[3].onclick();
+  assert.deepStrictEqual(calls, []);
+  await row.children[2].onclick();
+  assert.deepStrictEqual(calls, [[77, 3000]]);
 });
 
  test("git: conflict records and tabs in NUL paths remain intact", () => {
   assert.deepEqual(dev.parseGit("u UU N... 100644 100644 100644 100644 aaa bbb ccc conflict.txt\0").files, [{code:"U",file:"conflict.txt"}]);
   assert.deepEqual(dev.parseGit("1 .M N... 100644 100644 100644 aaa bbb tab\tname.txt\0").files, [{code:"M",file:"tab\tname.txt"}]);
  });
+
+const { createDevProject } = require("../src/dev-project");
+function projectFixture(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "abreus-dev-"));
+  t.after(() => fs.rmSync(dir, { recursive:true, force:true }));
+  const repo = path.join(dir, "App de teste");
+  const calls = [];
+  const run = async (exe, args) => {
+    assert.equal(exe, "git");
+    calls.push(args);
+    const cwd = args[args.indexOf("-C") + 1];
+    if (cwd.endsWith("invalid")) return null;
+    if (args.includes("rev-parse")) return (cwd.startsWith(repo) ? repo : cwd) + "\n";
+    return "# branch.head main\0# branch.upstream origin/main\0# branch.ab +1 -0\0? src/Olá.kt\0";
+  };
+  return { dir, repo, calls, make: chosen => createDevProject(dir, run, async () => chosen) };
+}
+test("Dev starts empty without a session and does not search the filesystem", async t => {
+  const { make, calls } = projectFixture(t);
+  assert.deepStrictEqual(await make().status(null), { manual:false, project:null });
+  assert.equal(calls.length, 0);
+});
+test("Dev remembers the repository root, accepts spaced paths and makes no Git writes", async t => {
+  const { repo, make, calls } = projectFixture(t);
+  const chosen = await make(path.join(repo, "src")).status(null, "choose");
+  assert.equal(chosen.project.repo, "App de teste");
+  assert.equal(chosen.project.tracked, true);
+  assert.equal(chosen.project.files[0].file, "src/Olá.kt");
+  const reopened = await make().status(path.dirname(repo));
+  assert.equal(reopened.project.cwd, repo);
+  assert.ok(reopened.manual);
+  assert.ok(calls.every(args => args.includes("--no-optional-locks") && args.includes("core.fsmonitor=false")));
+});
+test("Dev preserves the previous project on cancellation and invalid folders", async t => {
+  const { repo, dir, make } = projectFixture(t);
+  await make(repo).status(null, "choose");
+  assert.equal((await make().status(null, "choose")).cancelled, true);
+  assert.equal((await make(path.join(dir, "invalid")).status(null, "choose")).error, "invalid");
+  assert.equal((await make().status(null)).project.cwd, repo);
+});
+test("Dev returns to the session project after switching to automatic mode", async t => {
+  const { repo, dir, make } = projectFixture(t);
+  await make(repo).status(null, "choose");
+  const auto = await make().status(dir, "auto");
+  assert.equal(auto.manual, false);
+  assert.equal(auto.project.cwd, dir);
+  assert.equal((await make().status(null)).project, null);
+});

@@ -71,6 +71,7 @@ function bindDesktop() {
     if (!trigger) return;
     const old = trigger; trigger = null;
     center.unmount();
+    if (popup.classList.contains("devFly")) devPanel.close();
     popup.hidden = true;
     popup.replaceChildren();
     old.setAttribute("aria-expanded", "false");
@@ -78,6 +79,7 @@ function bindDesktop() {
     sendBox();
   }
   function act(action) {
+    if (action === "devPanel") return open($("barDev"));
     if (action === "dashPanel") return open($("barControl"));
     close();
     clearTimeout(hoverTimer);
@@ -138,6 +140,7 @@ function bindDesktop() {
     row(); row("Central de Controle", "dashPanel");
   }
   function drawMenu(type) {
+    if (type === "dev") return devPanel.open(popup, () => close(true));
     if (type === "controls") return center.mount();
     if (type === "calendar") { month = new Date(); return drawCalendar(); }
     if (type === "audio") return drawAudio();
@@ -176,14 +179,14 @@ function bindDesktop() {
     drawMenu(b.dataset.fly);
     popup.hidden = false;
     const r = b.getBoundingClientRect();
-    const x = center.active() ? innerWidth - popup.offsetWidth - 10 : r.left > innerWidth / 2 ? r.right - popup.offsetWidth : r.left;
-    popup.style.left = Math.max(5, Math.min(innerWidth - popup.offsetWidth - 5, x)) + "px";
+    const x = b === $("barDev") ? (r.left + r.right - popup.offsetWidth) / 2 : center.active() ? innerWidth - popup.offsetWidth - 10 : r.left > innerWidth / 2 ? r.right - popup.offsetWidth : r.left;
+    popup.style.left = Math.max(10, Math.min(innerWidth - popup.offsetWidth - 10, x)) + "px";
     sendBox();
   }
   for (const b of bar.querySelectorAll("button")) {
     if (b.dataset.fly) {
       b.setAttribute("aria-expanded", "false");
-      b.onmouseenter = () => { if (trigger && b !== trigger && !center.active() && b !== $("barControl")) open(b); };
+      b.onmouseenter = () => { if (trigger && b !== trigger && !center.active() && !popup.classList.contains("devFly") && !["dev","controls"].includes(b.dataset.fly)) open(b); };
     }
     b.onclick = () => b.dataset.fly ? open(b) : act(b.dataset.go);
     if (!b.hasAttribute("aria-label") && !b.textContent.trim() && b.title) b.setAttribute("aria-label", b.title);
@@ -202,7 +205,7 @@ function bindDesktop() {
     }
   });
   document.addEventListener("pointerdown", e => { if (!bar.contains(e.target) && !popup.contains(e.target)) close(); });
-  window.addEventListener("blur", () => close());
+  window.addEventListener("blur", () => { if (!devPanel.picking()) close(); });
   window.addEventListener("resize", () => { close(); sendBox(); });
   for (const el of [bar, popup]) {
     el.onmouseenter = () => window.bridge.hover(true);
@@ -217,5 +220,5 @@ function bindDesktop() {
   new MutationObserver(sync).observe(notch, { attributes: true, attributeFilter: ["data-shape", "class"] });
   new ResizeObserver(sendBox).observe(popup);
   clock(); setInterval(clock, 1000); sync();
-  return () => open($("barControl"));
+  return { openControls: () => open($("barControl")), openDev: () => open($("barDev")) };
 }

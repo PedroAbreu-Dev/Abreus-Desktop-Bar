@@ -71,6 +71,7 @@ notch.addEventListener("mouseleave", () => {
 });
 // clicking anywhere outside takes focus from the window: shrink back to the pill
 window.addEventListener("blur", () => {
+  if (devPanel.picking()) return;
   window.bridge.hover(hovering); // the hotkey made the window take mouse clicks; back to click-through unless the pointer is on it
   clearTimeout(hoverTimer);
   if (!perms.length) setOpen(false);
@@ -1131,13 +1132,17 @@ function drawHello() {
 }
 
 // ---- tools: one panel at a time, in the tall view with the dock under it ----
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const devPanel = createDevPanel(() => [shown(), ...sessions].find(s => s?.cwd)?.cwd, () => showPanel(null));
 const PANELS = [...document.querySelectorAll(".panel")].map(p => p.id);
-const OPENED = { dashPanel: () => { prefetchQuick(); drawHello(); closeMixer(); }, phonePanel: startPhone, linksPanel: loadLinks, clockPanel: drawClocks, timerPanel: () => { drawTimer(); drawFocusStats(); }, colorPanel: drawColors, sysPanel: drawSys, aiPanel: () => { drawAi(); drawLimits(true); }, devPanel: drawDev };
-let openPanel = null, openControls;
+const OPENED = { dashPanel: () => { prefetchQuick(); drawHello(); closeMixer(); }, phonePanel: startPhone, linksPanel: loadLinks, clockPanel: drawClocks, timerPanel: () => { drawTimer(); drawFocusStats(); }, colorPanel: drawColors, sysPanel: drawSys, aiPanel: () => { drawAi(); drawLimits(true); }, devPanel: () => devPanel.open() };
+let openPanel = null, openControls, openDev;
 // toggle: a second click on the button that opened it closes it (the dock only switches)
 function showPanel(id, toggle = true) {
   if (id === "dashPanel" && notch.dataset.shape === "mac" && openControls) return openControls();
+  if (id === "devPanel" && notch.dataset.shape === "mac" && openDev) return openDev();
   if (toggle && id === openPanel) id = null;
+  if (openPanel === "devPanel" && id !== openPanel) devPanel.close();
   if (openPanel === "phonePanel" && id !== "phonePanel") window.bridge.phoneStop();
   const was = openPanel;
   openPanel = id;
@@ -1537,17 +1542,6 @@ window.bridge.onFocusEvent(e => {
   if (e.kind === "break") peek(5000);
 });
 
-// Dev panel tabs: one section at a time; the last one opens next time
-function devTab(name) {
-  for (const b of $("devTabs").children) b.setAttribute("aria-selected", b.dataset.tab === name);
-  for (const sct of document.querySelectorAll("#devPanel .dsec")) sct.hidden = sct.dataset.tab !== name;
-  try { localStorage.setItem("devTab", name); } catch {}
-}
-$("devTabs").onclick = e => { const b = e.target.closest("button"); if (b) devTab(b.dataset.tab); };
-let savedDevTab = "git";
-try { savedDevTab = localStorage.getItem("devTab") || "git"; } catch {}
-devTab(savedDevTab);
-
 // ---- colour picker: Chromium's EyeDropper samples any pixel on screen ----
 let colors = [];
 try { colors = window.Colors.addRecent(JSON.parse(localStorage.colors || "[]")); } catch {}
@@ -1608,72 +1602,6 @@ async function drawSys() {
   }));
 }
 
-// ---- Dev: git for the project an agent works in, local servers, snippets, clipboard decoding ----
-const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-function drawDev() { drawGit(); drawPorts(); drawSnippets(); drawDecode(); }
-async function drawGit() {
-  // the project of the session shown in the pill, else the newest one with a folder
-  const s = [shown(), ...sessions].find(x => x?.cwd);
-  const g = s ? await window.bridge.devGit(s.cwd) : null;
-  $("gitRepo").textContent = g ? g.repo : "";
-  if (!g) {
-    $("gitLine").textContent = s ? "Not a git repository" : "Start Claude Code or Codex in a project to see its git status";
-    $("gitFiles").replaceChildren(); $("tabGitN").textContent = "";
-    return;
-  }
-  const sync = [g.ahead ? `↑${g.ahead}` : "", g.behind ? `↓${g.behind}` : ""].filter(Boolean).join(" ") || "in sync";
-  $("gitLine").replaceChildren(el("b", { textContent: g.branch }), el("span", { textContent: ` · ${sync} · ${g.files.length ? `${g.files.length} changed` : "clean"}` }));
-  $("tabGitN").textContent = g.files.length || "";
-  $("gitFiles").replaceChildren(...g.files.slice(0, 30).map(f => el("li", { title: f.file }, el("i", { textContent: f.code, className: `c${f.code === "?" ? "N" : f.code}` }), el("span", { textContent: f.file }))));
-}
-async function drawPorts() {
-  const list = await window.bridge.devPorts();
-  $("tabPortsN").textContent = list.length || "";
-  $("portsList").replaceChildren(...(list.length ? list.map(p => {
-    const open = el("button", { className: "link", textContent: "Open", title: `Open localhost:${p.port}`, onclick: () => window.bridge.devOpenPort(p.port) });
-    const kill = el("button", { className: "link stop", textContent: "Stop", title: `End ${p.name || "process"} (${p.pid})` });
-    let armed = false;
-    const cancel = el("button", { className: "link", textContent: "Cancel", hidden: true });
-    cancel.onclick = () => { armed = false; kill.textContent = "Stop"; cancel.hidden = true; };
-    kill.onclick = async () => {
-      if (!armed) { armed = true; kill.textContent = "Stop " + (p.name || "process") + " (" + p.pid + ") and its children?"; cancel.hidden = false; return; }
-      kill.disabled = true; cancel.disabled = true;
-      const ok = await window.bridge.devKill(p.pid);
-      if (!ok) toast({ app: "Dev", title: "Couldn't stop the process. Refresh the ports list and try again." });
-      drawPorts();
-    };
-    return el("li", {}, el("b", { textContent: `:${p.port}` }), el("span", { textContent: p.name.replace(/\.exe$/i, "") || `pid ${p.pid}` }), open, kill, cancel);
-  }) : [el("li", { className: "none", textContent: "No dev servers running" })]));
-}
-$("portsRefresh").onclick = drawPorts;
-// a failed save (#256) keeps the edit on screen as snipPending and says "Not saved"; clicking the
-// message tries the same list again, and only a successful save goes back to the stored list
-let snippets = [], snipPending = null;
-async function drawSnippets() {
-  if (!snipPending) snippets = await window.bridge.snippetsGet();
-  $("snipList").replaceChildren(...snippets.map((sn, i) => {
-    const copy = el("button", { className: "snip", title: sn.text }, el("b", { textContent: sn.name }), el("code", { textContent: sn.text }));
-    copy.onclick = () => { window.bridge.copySnippet(sn.text); copy.classList.add("copied"); setTimeout(() => copy.classList.remove("copied"), 900); };
-    const del = el("button", { className: "link", textContent: "×", title: "Remove" });
-    del.onclick = () => saveSnips(snippets.filter((_, j) => j !== i));
-    return el("li", {}, copy, del);
-  }));
-}
-function snipSaved(r, list) {
-  saveError("snipErr", r);
-  snipPending = r.ok ? null : list;
-  if (!r.ok) snippets = list;
-  drawSnippets();
-}
-async function saveSnips(list) { snipSaved(await window.bridge.snippetsSave(list), list); }
-$("snipAdd").onclick = async () => { const r = await window.bridge.snippetFromClipboard(); snipSaved(r, r.value); };
-$("snipErr").onclick = () => { if (snipPending) saveSnips(snipPending); };
-async function drawDecode() {
-  const d = await window.bridge.devDecode();
-  $("decTitle").textContent = d ? d.title : "";
-  $("decText").textContent = d ? d.text : "Copy JSON, a JWT, Base64, a timestamp or a URL-encoded string to decode it here.";
-  $("decText").classList.toggle("none", !d);
-}
 // dock: a tool's name appears above it after a short hover
 for (const b of document.querySelectorAll(".dock button")) {
   let t = 0;
@@ -1797,6 +1725,6 @@ function sendBox() {
   if (key !== boxSent) { boxSent = key; window.bridge.notchBox(box); }
 }
 bindPulse();
-openControls = bindDesktop();
+({ openControls, openDev } = bindDesktop());
 new ResizeObserver(sendBox).observe(notch);
 sendBox();

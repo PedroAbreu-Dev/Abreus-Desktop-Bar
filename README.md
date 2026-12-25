@@ -17,6 +17,17 @@ Feche o Islet ou o Pulse pelo menu da bandeja (**Quit**) para liberar os atalhos
 - **Indicadores** dão acesso à Central de Controle, ao volume e à busca. Clique na data para consultar o calendário.
 - **Ctrl + Alt + N** alterna entre expandir, ocultar e mostrar. **Ctrl + Alt + M** move a barra para o próximo monitor.
 
+## Dev
+
+No formato **MacBook**, abra o ícone `</>` à esquerda da lupa ou use **Ferramentas → Desenvolvimento**. O painel lembra a última aba. Clique fora dele ou pressione Esc para fechar.
+
+![Painel Dev com o Git aberto e dados de exemplo](docs/dev-git.jpg)
+
+- **Git** mostra a branch e os arquivos alterados. Clique na branch ou no caminho de um arquivo para copiar. Use **Escolher pasta** para fixar um projeto local, inclusive por uma subpasta. O aplicativo guarda a raiz em `dev-project.json` no perfil local. **Automático** volta a seguir a sessão ativa. A comparação com a branch remota usa os dados já disponíveis no Git local.
+- **Portas** permite filtrar os servidores por porta, processo ou PID. Clique no número para copiar a URL local. **Parar** pede confirmação para encerrar o processo e seus subprocessos.
+- **Snippets** permite pesquisar e copiar trechos salvos. Para guardar um novo trecho, copie o texto e clique em **Salvar cópia**.
+- **Decodificar** lê o texto somente quando você pede e permite copiar o resultado. Reconhece JSON, JWT, Base64, URLs codificadas e datas. O painel limpa o resultado ao trocar de aba ou fechar.
+
 ## Central de Controle
 
 No formato **MacBook**, clique no ícone de dois seletores ao lado do relógio ou em **A → Central de Controle**. O painel abre à direita. Para fechar, clique fora ou pressione Esc.

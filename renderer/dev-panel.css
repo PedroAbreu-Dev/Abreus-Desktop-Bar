@@ -1,0 +1,116 @@
+/* Keep Dev next to search, including on compact screens. */
+#notch[data-shape="mac"] #devBtn { display: none; }
+#desktopBar #barDev svg { width: 19px; height: 19px; }
+#desktopBar #barDev[aria-expanded="true"] { background: var(--hover); }
+@media (max-width: 1230px) { #desktopBar #barDate { display: none; } }
+@media (max-width: 970px) { #desktopBar #barAudio { display: none; } }
+@media (max-width: 876px) {
+  #desktopBar .barRight button { padding: 0 5px; }
+  #desktopBar #barFocus { display: none; }
+}
+@media (max-width: 790px) { #desktopBar #barNetwork { display: none; } }
+@media (max-width: 700px) { #desktopBar #barHardware { display: none; } }
+@media (max-width: 1080px) { #desktopBar.medium :is(#barHardware,#barAudio) { display: none; } }
+@media (max-width: 1310px) { #desktopBar.expanded :is(#barHardware,#barAudio) { display: none; } }
+@media (max-width: 990px) { #desktopBar.expanded nav { visibility: hidden; } }
+#barPopup.devFly {
+  top: 39px; padding: 12px; width: min(426px, calc(100% - 20px)); height: min(386px, calc(100% - 48px));
+  border-radius: 23px; border: 1px solid #ffffff3d; color: var(--fg);
+  background: linear-gradient(145deg,#404350f5,#23242ef7); backdrop-filter: blur(36px) saturate(155%);
+  box-shadow: inset 0 1px 0 #ffffff16, inset 0 -1px 0 #0002;
+  animation: ccIn .15s ease-out; overflow: hidden;
+}
+#barPopup.devFly:has(.devEmpty) { height: min(325px, calc(100% - 48px)); }
+#barPopup.devFly:has(.portRow, .snippet):not(:has(li:nth-child(4))) { height: min(320px, calc(100% - 48px)); }
+:root[data-bar="light"] #barPopup.devFly {
+  background: linear-gradient(140deg,#fafbfcf2,#e0e4eff7); border-color: #ffffffd6;
+}
+@media (prefers-reduced-motion: reduce) { #barPopup.devFly { animation: none; } }
+#devTools {
+  --dText: #fcfcff; --dim: #c4c6d3; --soft: #ffffff10; --stroke: #ffffff1c; --over: #ffffff1c;
+  --blue: #92c6ff; --selected: #ffffff28; --red: #ffa4a4; --green: #7be5ba;
+  height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 11px;
+  font: 500 13px/1.3 "Segoe UI Variable Text","Segoe UI",sans-serif; letter-spacing: -.01em;
+  color: var(--dText); text-align: left;
+}
+:root[data-bar="light"] #barPopup #devTools {
+  --dText: #191b23; --dim: #515666; --soft: #ffffff94; --stroke: #22274214; --over: #3e475913;
+  --blue: #0760c8; --selected: #fff; --red: #ba303d; --green: #097455;
+}
+:is(#barPopup,#devPanel) #devTools {
+  & svg { width: 16px; height: 16px; flex: none; stroke: currentColor; stroke-width: 1.85; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  & button {
+    flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 29px; width: auto; padding: 0 9px; border-radius: 9px; font: inherit; font-size: 12px;
+    background: transparent; color: inherit; white-space: nowrap; cursor: pointer; text-align: left;
+  }
+  & button:hover { background: var(--over); }
+  & button:active { transform: scale(.98); }
+  & button:focus-visible, & input:focus-visible { outline: 2px solid #429aff; outline-offset: -2px; }
+  & button:disabled { opacity: .5; cursor: progress; }
+  & .devRows, & #devContent { scrollbar-color: var(--over) transparent; }
+  & .devTop, & .devHead, & .devBranch, & .devActions { display: flex; align-items: center; gap: 7px; flex: none; min-width: 0; }
+  & .devTop { padding: 0 1px 0 5px; gap: 5px; }
+  & .devTop > svg { color: var(--blue); width: 21px; height: 21px; margin-right: 3px; }
+  & .devTop strong { font-size: 16px; font-weight: 650; }
+  & .devTop button { padding: 0; width: 29px; border-radius: 50%; background: var(--soft); }
+  & .devTop button:hover { background: var(--over); }
+  & #devMessage { min-width: 0; margin: 0 5px 0 auto; color: var(--dim); font-size: 12px; }
+  & #devTabs { display: grid; grid-template-columns: .75fr 1fr 1.1fr 1.25fr; gap: 3px; padding: 3px; background: #08091b1c; border-radius: 12px; }
+  & #devTabs button { color: var(--dim); font-weight: 550; padding: 0; }
+  & #devTabs button[aria-selected=true] { color: var(--dText); background: var(--selected); box-shadow: 0 1px 5px #1317231f, inset 0 0 0 1px var(--stroke); }
+  & #devContent { flex: 1; display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+  & .devEmpty { display: flex; flex: 1 0 auto; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 10px; text-align: center; }
+  & .devBadge { display: grid; place-items: center; width: 46px; height: 46px; margin-bottom: 5px; border-radius: 15px; color: var(--blue); background: #478fff24; }
+  & .devBadge svg { width: 25px; height: 25px; }
+  & .devEmpty strong { font-weight: 620; font-size: 15px; }
+  & .devEmpty span { max-width: 320px; color: var(--dim); font-size: 12.5px; line-height: 1.45; }
+  & .devActions, & .devEmpty > button { margin-top: 10px; }
+  & button.primary { background: #106be1; box-shadow: inset 0 1px 0 #ffffff38; color: #fff; height: 33px; padding: 0 14px; border-radius: 11px; font-weight: 600; }
+  & button.primary:hover { background: #1978ed; }
+  & button.subtle { color: var(--blue); background: var(--soft); }
+  & button.subtle:hover { background: var(--over); }
+  & button.danger { color: var(--red); }
+  & .devHead { padding: 1px 2px; }
+  & .devHead input {
+    appearance: none; margin: 0; background: var(--soft); padding: 0 10px; min-width: 0; flex: 1; height: 31px;
+    border: 1px solid var(--stroke); color: inherit; font: inherit; font-size: 12px; border-radius: 10px;
+  }
+  & input::placeholder { color: var(--dim); }
+  & .devName, & .devProjectName, & .path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .devProjectName, & .devName { font-weight: 600; flex: 1; }
+  & .devProjectName { font-size: 14px; padding-left: 3px; }
+  & .path, & .port { font: 12px/1.35 Consolas, monospace; }
+  & .summary, & .devCaption { color: var(--dim); padding: 0 5px; flex: none; font-size: 12px; }
+  & .devBranch { background: var(--soft); border-radius: 12px; padding: 4px; }
+  & button.branch { flex: 0 1 auto; min-width: 0; color: var(--blue); }
+  & .summary { margin-left: auto; white-space: pre; }
+  & .devRows {
+    display: flex; flex-direction: column; list-style: none; padding: 0; margin: 0; flex: 1 0 86px; gap: 1px;
+    overflow-y: auto; scrollbar-width: thin; border-radius: 13px; background: var(--soft);
+  }
+  & .devRows li { display: flex; align-items: center; flex: none; min-width: 0; gap: 5px; padding: 4px 6px; font-size: 12px; }
+  & .devRows li + li { border-top: 1px solid var(--stroke); }
+  & .devRows li.devCaption { margin: auto; padding: 10px; }
+  & button.file, & button.snippet { flex: 1; min-width: 0; height: auto; min-height: 28px; justify-content: start; gap: 10px; padding: 4px; }
+  & .file svg, & .snippet svg { color: var(--dim); margin-left: auto; width: 14px; height: 14px; }
+  & .code { text-align: center; border-radius: 6px; width: 21px; flex: none; color: var(--blue); background: var(--soft); font: bold 12px/21px Consolas,monospace; }
+  & :is(.codeA,.codeN) { color: var(--green); }
+  & :is(.codeD,.codeU) { color: var(--red); }
+  & .port { color: var(--blue); width: 63px; }
+  & .devDesc { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 2px; padding: 3px 0; }
+  & .devDesc span:last-child { color: var(--dim); font-size: 11px; }
+  & .confirm { flex: 1; overflow-wrap: anywhere; padding: 4px; }
+  & button.snippet { display: grid; justify-items: stretch; grid-template-columns: minmax(0,1fr) 18px; gap: 2px 8px; padding: 5px 7px; }
+  & .snippet span { text-align: left; width: 100%; }
+  & .snippet svg { grid-row: 1/3; grid-column: 2; }
+  & .snippet .path, & .remove { color: var(--dim); }
+  & .remove { font-size: 18px; }
+  & pre.decoded { margin: 0; padding: 10px; border-radius: 12px; background: var(--soft); overflow: auto; font: 12px/1.5 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+}
+#devPanel #devTools {
+  gap: 5px;
+  & .devTop, & .devBadge { display: none; }
+  & .devEmpty { gap: 4px; padding: 0; }
+  & .devActions, & .devEmpty > button { margin-top: 3px; }
+}

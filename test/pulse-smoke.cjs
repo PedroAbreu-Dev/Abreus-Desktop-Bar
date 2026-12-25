@@ -20,7 +20,27 @@ const errors = [], commands = [];
 let lastBox = {};
 ipcMain.on("notchBox", (_, box) => { lastBox = box; });
 ipcMain.handle("obsRec", () => null);
-const changes = [];
+const changes = [], devCalls = [];
+let selected = null;
+ipcMain.handle("devGit", (_, cwd, action) => {
+  devCalls.push(["git", action]);
+  if (action === "choose") selected = {
+    repo:"Abreus Desktop Bar", cwd:"C:/Projetos/Abreus Desktop Bar", branch:"feature/dev-menu",
+    tracked:true, ahead:2, behind:0, files:[
+      { code:"M", file:"renderer/desktop.js" }, { code:"A", file:"renderer/dev-panel.css" },
+      { code:"A", file:"renderer/dev-panel.js" }, { code:"M", file:"src/main.js" },
+    ],
+  };
+  if (action === "auto") selected = null;
+  return { manual:!!selected, project:selected };
+});
+ipcMain.handle("devPorts", () => {
+  devCalls.push(["ports"]);
+  return [{ port:3000, pid:5301, name:"node.exe" }, { port:8080, pid:3901, name:"java.exe" }];
+});
+ipcMain.handle("devCopy", (_, text) => { devCalls.push(["copy", text]); return true; });
+ipcMain.handle("snippetsGet", () => [{ name:"Listar dispositivos", text:"adb devices" }, { name:"Testes", text:"gradlew test" }]);
+ipcMain.handle("devDecode", () => { devCalls.push(["decode"]); return { title:"JSON", text:'{ "demo": true }' }; });
 let quick = {};
 ipcMain.handle("mixerGet", () => [{ app:"player", name:"Player", active:true, mute:false, vol:.55 }]);
 ipcMain.handle("quickGet", () => ({ ...quick }));
@@ -172,6 +192,12 @@ app.whenReady().then(async () => {
   assert.equal(await run('document.getElementById("barBattery").hidden'), true);
   assert.equal(await run('document.getElementById("desktopBar").offsetHeight'), 32);
   assert.equal(await run('document.getElementById("notch").getBoundingClientRect().top'), 0);
+  await click(".toolsMenu");
+  await run('Array.from(document.querySelectorAll("#barPopup button")).find(b => b.textContent.includes("Desenvolvimento")).click()');
+  await delay(100);
+  assert.ok(await run('!!document.querySelector("#barPopup.devFly #devTools")'));
+  await closePopup();
+  devCalls.length = 0;
   await click("#brandMenu");
   await check("menu",178,32);
   assert.ok(lastBox.menu?.width > 200);
@@ -186,6 +212,7 @@ app.whenReady().then(async () => {
   await closePopup();
   await click(".pill");
   await check("home",328,132);
+  assert.equal(await run('getComputedStyle(document.getElementById("devBtn")).display'), "none");
   await click("#desktopShortcuts [data-go=notesPanel]");
   await check("notes",640,258);
   await run('document.getElementById("notch").dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}))');
@@ -224,6 +251,59 @@ app.whenReady().then(async () => {
     const shot = await capture({ x:0, y:0, width:viewport, height:Math.min(568, Math.ceil(menu.y + menu.height + 18)) });
     fs.writeFileSync(path.join(out, name + ".jpg"), shot.toJPEG(96));
   }
+  // Test all four tabs with synthetic data, without reading the system clipboard or opening a file dialog.
+  const checkDev = async name => {
+    await delay(140);
+    await check(name,222,32);
+    const { x, y, width, height } = lastBox.menu;
+    assert.ok(width === 426 && x >= 0 && x + width <= await run("innerWidth") && y + height <= 568);
+    assert.ok(await run('document.getElementById("devTools").scrollWidth <= document.getElementById("devTools").clientWidth'));
+    const shot = await capture({ x:0, y:0, width:await run("innerWidth"), height:Math.ceil(y + height + 18) });
+    fs.writeFileSync(path.join(out, name + ".jpg"), shot.toJPEG(96));
+  };
+  assert.ok(await visible("#barDev"));
+  assert.ok(!await visible("#devBtn"));
+  await click("#barDev");
+  await checkDev("dev-empty");
+  assert.deepEqual(devCalls.map(c => c[0]), ["git"]);
+  await click("#devContent .primary");
+  await checkDev("dev-git");
+  assert.ok(await visible("#devContent .branch"));
+  await click("#devContent .branch");
+  await delay(60);
+  assert.deepEqual(devCalls.at(-1), ["copy", "feature/dev-menu"]);
+  await click("#devTab-ports");
+  await checkDev("dev-ports");
+  await run('(() => { const s = document.querySelector("#devContent input"); s.value = "java"; s.dispatchEvent(new Event("input")); })()');
+  assert.equal(await run('document.querySelectorAll(".portRow").length'), 1);
+  await click(".portRow .danger");
+  assert.ok(await visible(".portRow .confirm"));
+  await click(".portRow .subtle");
+  assert.ok(!await visible(".portRow .confirm"));
+  await click("#devTab-snips");
+  await checkDev("dev-snips");
+  await click(".snippet");
+  await delay(50);
+  assert.deepEqual(devCalls.at(-1), ["copy", "adb devices"]);
+  await click("#devTab-clip");
+  assert.ok(!devCalls.some(c => c[0] === "decode"));
+  await click("#devContent .primary");
+  await delay(70);
+  assert.ok(await visible(".decoded"));
+  await click("#barDev");
+  assert.ok(!await visible("#barPopup"));
+  assert.ok(!await run('document.querySelector("#devContent").textContent.includes("demo")'));
+  send("desktop", { ...pc, style:"light" });
+  await click("#barDev");
+  assert.equal(devCalls.filter(c => c[0] === "decode").length, 1);
+  await click("#devTab-git");
+  await checkDev("dev-light");
+  await click("#devClose");
+  await click("#barDev");
+  await run('window.dispatchEvent(new Event("blur"))');
+  assert.ok(!await visible("#barPopup"));
+  assert.ok(await run('!!document.querySelector("#devPanel #devTools")'));
+  send("desktop", pc);
   quick = { vol:.72, mute:false, wifi:null, bluetooth:null, bright:60 };
   await click("#barControl");
   await checkCenter("central-de-controle");
