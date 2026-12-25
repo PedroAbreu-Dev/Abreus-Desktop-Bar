@@ -96,7 +96,7 @@ function calendarStatus(ev) {
 window.settings.onCalendarStatus?.(calendarStatus);
 function bridgeStatus(error) {
   const el = document.getElementById("bridgeStatus");
-  el.textContent = error ? `Not working right now: ${error}. Islet keeps trying.` : "";
+  el.textContent = error ? `Not working right now: ${error}. Abreus Desktop Bar keeps trying.` : "";
   el.hidden = !error;
 }
 window.settings.onBridgeStatus?.(bridgeStatus);

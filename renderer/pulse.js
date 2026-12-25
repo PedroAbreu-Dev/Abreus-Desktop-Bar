@@ -40,7 +40,7 @@ function renderPulse(now, { chip, building, recOn, agentNow }) {
   $("pulseOrbit").title = text + " · " + time;
   $("pulseOrbit").setAttribute("aria-label", $("pulseOrbit").title);
   notch.setAttribute("aria-label", track ? [track.title, track.artist, time].filter(Boolean).join(", ")
-    : timer ? text + " " + time : "Islet Pulse. Clique para expandir");
+    : timer ? text + " " + time : "Abreus Desktop Bar. Clique para expandir");
   if (state.split) {
     const progress = countdown && timerTotal ? (timerEnd - now) / timerTotal : (seconds % 60) / 60;
     notch.style.setProperty("--orbit", Math.min(1, progress) * 100 + "%");
@@ -86,4 +86,4 @@ function bindPulse() {
   syncFocus();
 }
 
-function isPulse() { return notch.dataset.shape === "pulse"; }
+function isPulse() { return ["mac", "pulse"].includes(notch.dataset.shape); }

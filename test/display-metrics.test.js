@@ -11,15 +11,16 @@ const between = (a, b) => { const s = source.indexOf(a); return source.slice(s, 
 function setup(displays, primary, size = "normal") {
   const handlers = {}, bounds = [], zoom = [];
   const context = {
-    BASE_W: 672, BASE_H: 190,
+    desktopBar: require("../src/desktop-bar"),
+    barHost: () => ({ position: () => null }),
     scale: () => ({ compact: 0.85, normal: 1, large: 1.2 })[size],
-    config: { displayId: 2 },
+    config: { displayId: 2, reserveBar: true, pillShape: "mac" },
     buildMenu() {}, applyShape() {},
     screen: { getAllDisplays: () => displays(), getPrimaryDisplay: () => primary(), on: (ev, fn) => { handlers[ev] = fn; } },
-    win: { setBounds: b => bounds.push(b), webContents: { setZoomFactor: z => zoom.push(z) } },
+    win: { isDestroyed: () => false, setBounds: b => bounds.push(b), webContents: { setZoomFactor: z => zoom.push(z) } },
   };
   vm.runInNewContext(between("function targetDisplay()", "function createWindow()") + between('screen.on("display-added"', 'registerHotkey("Control+Alt+N"'), context);
-  return { fire: () => handlers["display-metrics-changed"](), last: () => bounds.at(-1), zoom: () => zoom.at(-1) };
+  return { fire: (event = "display-metrics-changed") => handlers[event](), last: () => bounds.at(-1), zoom: () => zoom.at(-1) };
 }
 const display = (id, x, width) => ({ id, bounds: { x, y: 0, width, height: 1080 } });
 
@@ -29,14 +30,17 @@ test("a new resolution centres the notch again", () => {
   const t = setup(() => [d()], d);
   width = 2560;
   t.fire();
-  assert.strictEqual(t.last().x, (2560 - 672) / 2);
+  assert.strictEqual(t.last().x, 0);
+  assert.strictEqual(t.last().width, 2560);
+  assert.strictEqual(t.last().x + t.last().width / 2, 1280);
 });
 
 test("a scale change keeps the configured size and zoom", () => {
   const d = () => display(2, 0, 1920);
   const t = setup(() => [d()], d, "large");
   t.fire();
-  assert.strictEqual(t.last().width, Math.round(672 * 1.2));
+  assert.strictEqual(t.last().width, 1920);
+  assert.strictEqual(t.last().height, Math.round(370 * 1.2));
   assert.strictEqual(t.zoom(), 1.2);
 });
 
@@ -44,14 +48,14 @@ test("unplugging the chosen monitor moves the notch to the primary", () => {
   let list = [display(1, 0, 1920), display(2, 1920, 1280)];
   const t = setup(() => list, () => list[0]);
   t.fire();
-  assert.strictEqual(t.last().x, 1920 + (1280 - 672) / 2);
+  assert.strictEqual(t.last().x + t.last().width / 2, 1920 + 1280 / 2);
   list = [display(1, 0, 1920)];
-  t.fire();
-  assert.strictEqual(t.last().x, (1920 - 672) / 2);
+  t.fire("display-removed");
+  assert.strictEqual(t.last().x + t.last().width / 2, 1920 / 2);
 });
 
 test("top taskbar work area moves the notch down while retaining monitor centering (#333)", () => {
   let top=48;const d=()=>({...display(2,1920,1920),workArea:{x:1920,y:top,width:1920,height:1032}});
-  const t=setup(()=>[d()],d);t.fire();assert.strictEqual(t.last().y,48);assert.strictEqual(t.last().x,1920+(1920-672)/2);
+  const t=setup(()=>[d()],d);t.fire();assert.strictEqual(t.last().y,48);assert.strictEqual(t.last().x + t.last().width / 2,1920+1920/2);
   top=0;t.fire();assert.strictEqual(t.last().y,0);
 });

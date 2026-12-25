@@ -1,0 +1,102 @@
+/* Abreus Desktop Bar. Only the top row and the visible popover are hit targets. */
+#desktopShortcuts { display: none; }
+#desktopBar, #barPopup {
+  --fg: #fff; --sub: #ffffffb5; --hover: #faffff24; --rule: #ffffff24; --panel: #22242df7;
+  color: var(--fg); font: 500 13px/1.2 "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  letter-spacing: -.015em; position: absolute;
+}
+:root[data-bar="light"] :is(#desktopBar,#barPopup) {
+  --fg: #17171c; --sub: #32323aaa; --hover: #17171c16; --rule: #22222a24; --panel: #f8f9fdf7;
+}
+#desktopBar {
+  width: 100%; height: 32px; inset: 0 0 auto; padding: 0 10px;
+  background: linear-gradient(113deg,#191923e8,#20212bd9 52%,#181920e8);
+  box-shadow: inset 0 -1px #ffffff13;
+  display: flex; justify-content: space-between; align-items: center;
+}
+:root[data-bar="light"] #desktopBar { background: #f9faffde; box-shadow: inset 0 -1px #0001; }
+#desktopBar nav { display: flex; align-items: center; height: 100%; min-width: 0; }
+#desktopBar nav.barLeft { max-width: calc(50% - var(--cut, 100px) - 12px); overflow: hidden; }
+#desktopBar nav.barRight { max-width: calc(50% - var(--cut, 100px) - 12px); overflow: hidden; justify-content: end; }
+#desktopBar button, #barPopup button {
+  display: flex; align-items: center; justify-content: center; width: auto; height: 27px;
+  padding: 0 9px; flex: none; border-radius: 6px; color: inherit; font: inherit; letter-spacing: inherit;
+  white-space: nowrap; transition: background-color .12s;
+}
+:is(#desktopBar,#barPopup) button:is(:hover,[aria-expanded="true"]) { background: var(--hover); }
+:is(#desktopBar,#barPopup) button:active { transform: none; }
+#desktopBar button:focus-visible, #barPopup button:focus-visible { outline: 2px solid #6aafff; outline-offset: -2px; }
+#desktopBar button svg { display: block; width: 17px; height: 17px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+#desktopBar #brandMenu svg { width: 19px; height: 19px; }
+#desktopBar #foregroundApp { font-weight: 650; max-width: 174px; text-overflow: ellipsis; overflow: hidden; display: block; min-width: 0; flex: 1 1 auto; }
+#desktopBar .barRight button { padding: 0 8px; gap: 6px; }
+#desktopBar #barCalendar { gap: 8px; font-variant-numeric: tabular-nums; }
+#barHardware { font-variant-numeric: tabular-nums; }
+#barMeter { font-size: 12px; }
+#desktopBar #barBattery svg { height: 12px; width: 24px; stroke-width: .9; }
+#barBattery .cap, #barBattery .lvl { stroke: none; fill: currentColor; }
+#barBattery .bolt { stroke: none; fill: #38383c; }
+:root[data-bar="light"] #barBattery .bolt { fill: white; }
+#barBattery.low .lvl { fill: #ff554f; }
+#desktopBar #barNetwork svg { display: none; }
+#desktopBar #barNetwork:is([data-state="offline"],[data-state="unknown"]) .offline,
+#desktopBar #barNetwork[data-state="wifi"] .wifi,
+#desktopBar #barNetwork[data-state="wired"] .wired { display: block; }
+#barCut { position: absolute; left: 50%; top: 0; width: calc(var(--cut, 92px) * 2); transform: translateX(-50%); pointer-events: none; }
+#barCut::before, #barCut::after { content: ""; position: absolute; top: 0; width: 10px; height: 10px; }
+#barCut::before { right: calc(100% - .5px); background: radial-gradient(circle at 0 100%, transparent 9px, black 9.8px); }
+#barCut::after { left: calc(100% - .5px); background: radial-gradient(circle at 100% 100%, transparent 9px, black 9.8px); }
+#barPopup {
+  top: 36px; width: 254px; background: var(--panel); border-radius: 13px; padding: 6px;
+  border: 1px solid var(--rule); z-index: 100; overflow: auto; scrollbar-width: thin;
+  box-shadow: inset 0 1px #ffffff0c; max-height: calc(100% - 40px);
+}
+#barPopup button { width: 100%; justify-content: space-between; padding: 0 10px; height: 26px; font-weight: 400; }
+#barPopup button:hover { background: #2178ec; color: white; }
+#barPopup small { font-size: 11px; opacity: .77; }
+#barPopup hr { border: none; background: var(--rule); margin: 3px 9px; height: 1px; }
+#barPopup .info { padding: 6px 10px; font-size: 12px; color: var(--sub); }
+#barPopup b { color: var(--fg); display: block; font-size: 13px; margin-bottom: 3px; }
+#barPopup input { margin: 8px 10px; width: calc(100% - 20px); accent-color: #378aff; }
+#barPopup .calendarHead { display: flex; align-items: center; justify-content: space-between; padding: 3px 5px 6px; }
+#barPopup .calendarHead button { width: 28px; padding: 0; justify-content: center; font-size: 20px; }
+#barPopup .calendarHead b { margin: 0; }
+#barPopup .days { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; gap: 2px; padding: 0 4px 5px; }
+#barPopup .days span { height: 24px; width: 24px; line-height: 24px; justify-self: center; border-radius: 50%; font-size: 12px; }
+#barPopup .days .today { background: #ed4c43; color: white; }
+#barPopup .days .weekday { color: var(--sub); font-weight: 600; font-size: 11px; }
+
+#notch[data-shape="mac"] {
+  top: 0; --ink: #000; z-index: 5; border-radius: 0 0 13px 13px;
+  &.open, &.toast, &.bh { border-radius: 0 0 25px 25px !important; }
+  &:not(.open,.toast,.idle,.bh) { width: 178px; height: 32px; }
+  &:not(.open,.toast,.idle,.bh)[data-compact="media"] { width: 222px; }
+  &:not(.open,.toast,.idle,.bh)[data-compact="timer"] { width: 192px; }
+  &:not(.open,.toast,.idle,.bh)[data-compact="activity"] { width: max(178px,var(--pill-w,190px)); }
+  &:not(.open,.toast,.idle,.bh).split { width: 260px; }
+  & .pill { height: 32px; padding: 0 12px; }
+  & .pill .art, & .pill .pulseNote { height: 22px; width: 22px; }
+  &.split .pulseSurface { right: 0 !important; }
+  &.split .pill { padding-right: 44px; }
+  &.split #pulseOrbit { height: 32px; width: 32px; right: 4px; background: transparent; }
+  & #pulseOrbit::before { inset: 4px; }
+  &.open[data-page="clock"]:not(.dash,.details,.has-perm) { width: 328px; height: 132px; }
+  &[data-page="clock"]:not(.dash,.details,.has-perm) .full .pulseHome { height: 85px; padding: 0 20px 0 23px; }
+  & #desktopShortcuts { position: absolute; display: flex; inset: auto 20px 16px; gap: 6px; }
+  & #desktopShortcuts button { font: 500 12px "Segoe UI", sans-serif; flex: 1; height: 32px; border-radius: 11px; background: #222225; }
+  & #desktopShortcuts button:hover { background: #333339; }
+  &.idle:not(.open,.toast,.bh) { width: 105px !important; height: 6px !important; border-radius: 0 0 5px 5px; }
+}
+:root:not([data-device="notebook"]) [data-q="lid"],
+:root:not([data-device="notebook"]) .qslide:has(#qBright),
+:root:not([data-device="notebook"]) :is(#batt,#pillBatt,#power) { display: none !important; }
+@media (max-width: 1180px) { #desktopBar button.viewMenu { display: none; } }
+@media (max-width: 1020px) { #desktopBar button.toolsMenu { display: none; } #barDate { display: none; } }
+@media (max-width: 840px) { #desktopBar button.filesMenu, #desktopBar #barAudio { display: none; } }
+@media (max-width: 755px) { #desktopBar #barNetwork, #desktopBar #barFocus { display: none; } }
+@media (max-width: 1480px) { #desktopBar.expanded button:is(.filesMenu,.toolsMenu,.viewMenu), #desktopBar.expanded #barDate { display: none; } }
+@media (max-width: 1280px) { #desktopBar.medium button.viewMenu { display: none; } }
+@media (max-width: 1090px) { #desktopBar.medium button.toolsMenu, #desktopBar.medium #barDate { display: none; } }
+@media (max-width: 930px) { #desktopBar.medium :is(.filesMenu,#barNetwork,#barFocus,#barAudio,#barHardware) { display: none; } }
+@media (max-width: 1210px) { #desktopBar.expanded :is(#barHardware,#barNetwork,#barAudio,#barFocus) { display: none; } }
+@media (max-width: 915px) { #desktopBar.expanded nav { visibility: hidden; } }

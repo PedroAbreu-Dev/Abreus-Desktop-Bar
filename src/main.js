@@ -6,12 +6,12 @@ const path = require("path");
 const os = require("os");
 
 // Keep the portable build and npm start on one profile, independent of Islet.
-app.setName("Islet Pulse");
-if (process.platform === "win32") app.setAppUserModelId("dev.pedroabreu.isletpulse");
-const pulseProfile = path.join(app.getPath("appData"), app.getName());
-fs.mkdirSync(pulseProfile, { recursive: true });
-app.setPath("userData", pulseProfile);
-app.setPath("sessionData", pulseProfile);
+app.setName("Abreus Desktop Bar");
+if (process.platform === "win32") app.setAppUserModelId("dev.abreus.desktopbar");
+const barProfile = path.join(app.getPath("appData"), app.getName());
+fs.mkdirSync(barProfile, { recursive: true });
+app.setPath("userData", barProfile);
+app.setPath("sessionData", barProfile);
 const spotify = require("./spotify-web");
 const { knownFolderPath } = require("./known-folders");
 const notifications = require("./notifications");
@@ -47,7 +47,8 @@ const { needsWelcome, finishWelcome } = require("./welcome");
 const { loadLinks, saveLinks } = require("./links");
 const phoneDrop = require("./phone-drop");
 const { missedLog } = require("./missed");
-const { shapeRect, sameRect } = require("./shape");
+const desktopBar = require("./desktop-bar");
+const { barHost } = require("./bar-host");
 const QRCode = require("qrcode");
 const petPack = require("./pet-pack");
 const petsDir = () => path.join(app.getPath("userData"), "pets");
@@ -55,7 +56,7 @@ const petsDir = () => path.join(app.getPath("userData"), "pets");
 const BUILTIN_PETS = path.join(__dirname, "..", "builtin-pets");
 const loadPet = id => id ? petPack.loadPack(fs.existsSync(path.join(petsDir(), petPack.safeId(id))) ? petsDir() : BUILTIN_PETS, id) : null;
 
-const BASE_W = 688, BASE_H = 284;
+const BASE_W = 688, BASE_H = 370;
 const SCALES = { compact: 0.85, normal: 1, large: 1.2 };
 const scale = () => SCALES[config.size] || 1;
 const PS = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"];
@@ -76,7 +77,7 @@ const mixer = require("./mixer");
 const recording = require("./recording");
 const studio = require("./theme-studio");
 const configPath = () => path.join(app.getPath("userData"), "config.json");
-const DEFAULTS = { spotifyClientId: "", calendarIcsUrl: "", displayId: null, notifications: false, githubNotify: false, githubLive: false, hideInFullscreen: true, lyrics: true, permissionWaitSeconds: 8, dnd: false, dndFrom: "", dndTo: "", dndSkipUntil: 0, clipboardHistory: false, volumeHud: true, focusDnd: true, universalSearch: true, weatherCity: "", weatherUnit: "C", downloadsFolder: "", size: "normal", accent: "album", idleHide: false, hideWindowsBanners: false, powerAnim: true, powerAnimStyle: "subtle", themeBase: "midnight", pillShape: "pulse", motion: "bouncy", pet: false, userName: "", customPet: "", screenshotShelf: false, agentUpdates: false, agentHooks: false, searchShortcutVersion: 1 };
+const DEFAULTS = { deviceMode: "auto", reserveBar: true, barStyle: "dark", spotifyClientId: "", calendarIcsUrl: "", displayId: null, notifications: false, githubNotify: false, githubLive: false, hideInFullscreen: true, lyrics: true, permissionWaitSeconds: 8, dnd: false, dndFrom: "", dndTo: "", dndSkipUntil: 0, clipboardHistory: false, volumeHud: true, focusDnd: true, universalSearch: true, weatherCity: "", weatherUnit: "C", downloadsFolder: "", size: "normal", accent: "album", idleHide: false, hideWindowsBanners: false, powerAnim: true, powerAnimStyle: "subtle", themeBase: "midnight", pillShape: "mac", motion: "bouncy", pet: false, userName: "", customPet: "", screenshotShelf: false, agentUpdates: false, agentHooks: false, searchShortcutVersion: 1 };
 let config = { ...DEFAULTS };
 // only a missing file is created; one that can't be read or parsed (a hand edit in
 // progress, a half-written save) is left alone and the current settings stay in use.
@@ -113,12 +114,30 @@ const send = (ch, d) => { if (win && !win.isDestroyed() && !win.webContents.isDe
 function targetDisplay() {
   return screen.getAllDisplays().find(d => d.id === config.displayId) || screen.getPrimaryDisplay();
 }
+let winZoom = 1, barHidden = false, machine = {}, barStats = {};
+const edge = barHost(screen, () => { placeWindow(); publishDesktop(); });
+const measureCPU = desktopBar.cpuCounter();
+function publishDesktop() {
+  send("desktop", { ...barStats, device: desktopBar.detectDevice(machine, config.deviceMode),
+    battery: machine.battery, style: config.barStyle, screens: screen.getAllDisplays().length,
+    reservationFailed: edge.failed(), reserve: config.reserveBar });
+}
+function readDesktop() {
+  let network = "unknown";
+  try { network = desktopBar.networkType(os.networkInterfaces()); } catch {}
+  barStats = { network, cpu: measureCPU(os.cpus()) };
+  publishDesktop();
+}
 function placeWindow() {
-  const { bounds, workArea } = targetDisplay();
-  const W = Math.round(BASE_W * scale()), H = Math.round(BASE_H * scale());
-  win.setBounds({ x: Math.round(bounds.x + (bounds.width - W) / 2), y: workArea?.y ?? bounds.y, width: W, height: H });
-  win.webContents.setZoomFactor(scale());
-  appliedShape = null; applyShape(); // a new size or zoom moves the notch's pixels
+  if (!win || win.isDestroyed()) return;
+  const display = targetDisplay();
+  const zoom = desktopBar.layout(display, scale()).scale;
+  const reserved = edge.position(display, zoom, config.reserveBar && config.pillShape === "mac" && !barHidden);
+  const { scale: factor, ...bounds } = desktopBar.layout(display, zoom, reserved);
+  winZoom = factor;
+  win.setBounds(bounds);
+  win.webContents.setZoomFactor(winZoom);
+  appliedShape = null; applyShape();
 }
 function createWindow() {
   win = new BrowserWindow({
@@ -135,27 +154,39 @@ function createWindow() {
   const notchPage = path.join(__dirname, "..", "renderer", "index.html");
   windowGuard.guard(win, notchPage);
   win.loadFile(notchPage);
-  win.once("ready-to-show", () => win.showInactive());
+  win.once("ready-to-show", applyVisibility);
   // Alt+F4 would destroy the notch while the app keeps running; only the tray's Quit closes it
   win.on("close", e => { if (!app.isQuitting) e.preventDefault(); });
 }
 
 // ---- window shape: only the notch itself takes the mouse (shape.js) ----
-// Once shaped, the window never needs click-through again, so files can be dropped on the pill straight away.
+// Combine the thin header, central notch and open menu. Transparent space between them stays click-through.
 // If setShape fails, the old way stays: click-through, taking the mouse only while it is over the notch.
 let notchBox = null, appliedShape = null, shaped = false;
 function applyShape() {
   if (!win || win.isDestroyed() || !notchBox) return;
   const [width, height] = win.getSize();
-  const r = shapeRect(notchBox, scale(), { width, height });
-  if (!r || sameRect(r, appliedShape)) return;
+  const r = desktopBar.barShape(notchBox, winZoom, { width, height });
+  const key = JSON.stringify(r);
+  if (!r.length || key === appliedShape) return;
   try {
-    win.setShape([r]);
-    appliedShape = r;
+    win.setShape(r);
+    appliedShape = key;
     if (!shaped) { shaped = true; win.setIgnoreMouseEvents(false); }
   } catch (e) { console.warn("shape", e.message); }
 }
-ipcMain.on("notchBox", (_, r) => { notchBox = r; applyShape(); });
+ipcMain.on("notchBox", (event, r) => {
+  if (event.sender !== win?.webContents || !r) return;
+  notchBox = r;
+  if (barHidden !== !!r.hidden) { barHidden = !!r.hidden; placeWindow(); }
+  else applyShape();
+});
+ipcMain.on("desktopAction", (event, action) => {
+  if (event.sender !== win?.webContents) return;
+  if (action === "search") openSearch();
+  if (action === "screen") nextScreen();
+  if (action === "quit") app.quit();
+});
 // ---- Spotify via Windows media session ----
 function lines(stream, fn) {
   // one decoder for the whole stream: a character split across chunks stays whole
@@ -709,7 +740,8 @@ const lidHold = on => {
   if (!on && lidBlock !== null) { powerSaveBlocker.stop(lidBlock); lidBlock = null; }
 };
 app.on("will-quit", () => { lidHold(false); lid?.turnOffSync(); });
-const quickState = async () => quickSettings.state(...await Promise.all([runScript("radios.ps1", ["get"]), runScript("quickset.ps1", ["get"]), lidCtl().isOn()]));
+const isNotebook = () => desktopBar.detectDevice(machine, config.deviceMode) === "notebook";
+const quickState = async () => quickSettings.state(...await Promise.all([runScript("radios.ps1", ["get"]), runScript("quickset.ps1", ["get"]), isNotebook() ? lidCtl().isOn() : false]));
 ipcMain.handle("quickGet", quickState);
 // per-app volume (#223)
 // one helper stays up while the mixer is used (a fresh PowerShell per call took ~2 s), and
@@ -768,7 +800,7 @@ ipcMain.handle("mixerGet", async () => mixer.rows(await mixerAsk(["list"])));
 ipcMain.handle("mixerSet", async (_, app, kind, value) => mixer.rows(await mixerAsk(mixer.args(app, kind, value) || ["list"])));
 ipcMain.handle("quickSet", async (_, kind, value) => {
   const a = quickSettings.action(kind, value);
-  if (!a) return quickState();
+  if (!a || (!isNotebook() && a.kind === "lid")) return quickState();
   if (a.uri) { shell.openExternal(a.uri); return quickState(); }
   if (a.kind === "wifi" || a.kind === "bluetooth") await runScript("radios.ps1", ["toggle", a.kind]);
   else if (a.kind === "airplane") await runScript("radios.ps1", ["set", "all", a.radios]);
@@ -862,7 +894,7 @@ async function loadShelf() {
 }
 ipcMain.on("shelfAdd", (_, paths) => shelfAdd(Array.isArray(paths) ? paths : []));
 ipcMain.on("shelfPick", async () => {
-  const r = await dialog.showOpenDialog({ title: "Add files to the Islet shelf", properties: ["openFile", "multiSelections"] });
+  const r = await dialog.showOpenDialog({ title: "Adicionar à bandeja de arquivos", properties: ["openFile", "multiSelections"] });
   if (!r.canceled) shelfAdd(r.filePaths);
 });
 ipcMain.on("shelfRemove", (_, p) => { shelfPending.delete(p); shelf = shelf.filter(f => f.path !== p); saveShelf(); });
@@ -891,7 +923,7 @@ ipcMain.on("shelfMenu", (e, p) => {
 // ---- phone drop: a phone on the same network sends files to the shelf and takes shelf files back ----
 ipcMain.handle("phoneStart", async () => {
   try {
-    const url = await phoneDrop.start({ dir: path.join(app.getPath("downloads"), "Islet drop"), shelf: () => shelf, onFile: p => shelfAdd([p]) });
+    const url = await phoneDrop.start({ dir: path.join(app.getPath("downloads"), "Abreus drop"), shelf: () => shelf, onFile: p => shelfAdd([p]) });
     return { url, qr: await QRCode.toDataURL(url, { margin: 1, width: 240, color: { dark: "#000000", light: "#ffffff" } }) };
   } catch (e) { return { error: e.message }; }
 });
@@ -963,11 +995,11 @@ const EMPTY_PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAA
 
 // ---- settings window ----
 let settingsWin = null;
-const APP_ICON = path.join(__dirname, "..", "assets", "logo-apple", "icon.ico");
+const APP_ICON = path.join(__dirname, "..", "settings", "abreus.ico");
 function openSettings() {
   if (settingsWin && !settingsWin.isDestroyed()) return settingsWin.focus();
   settingsWin = new BrowserWindow({
-    width: 780, height: 620, title: "Islet Pulse · Ajustes", icon: APP_ICON, backgroundColor: "#0b0b0c", autoHideMenuBar: true,
+    width: 780, height: 620, title: "Abreus Desktop Bar · Ajustes", icon: APP_ICON, backgroundColor: "#0b0b0c", autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, "..", "settings", "preload.js") },
   });
   const settingsPage = path.join(__dirname, "..", "settings", "settings.html");
@@ -1011,6 +1043,9 @@ function saveSettings(v) {
   const calendarLink = calendar.cleanLink(str(v.calendarIcsUrl)); // null: not a link, so the old one stays
   const next = {
     ...config,
+    deviceMode: ["desktop", "notebook"].includes(v.deviceMode) ? v.deviceMode : "auto",
+    reserveBar: v.reserveBar !== false,
+    barStyle: v.barStyle === "light" ? "light" : "dark",
     size: ["compact", "normal", "large"].includes(v.size) ? v.size : "normal",
     accent: /^#[0-9a-f]{6}$/i.test(v.accent) ? v.accent : "album",
     idleHide: !!v.idleHide, hideInFullscreen: !!v.hideInFullscreen,
@@ -1042,7 +1077,7 @@ let welcomePending = false, welcomeWin = null;
 function openWelcome() {
   if (welcomeWin && !welcomeWin.isDestroyed()) return welcomeWin.focus();
   welcomeWin = new BrowserWindow({
-    width: 550, height: 640, useContentSize: true, title: "Islet Pulse", icon: APP_ICON, backgroundColor: "#0b0b0c", autoHideMenuBar: true,
+    width: 550, height: 640, useContentSize: true, title: "Abreus Desktop Bar", icon: APP_ICON, backgroundColor: "#0b0b0c", autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, "..", "settings", "welcome-preload.js") },
   });
   const welcomePage = path.join(__dirname, "..", "settings", "welcome.html");
@@ -1060,7 +1095,7 @@ ipcMain.handle("welcome:finish", (_, v) => {
   saveConfig();
   finishWelcome(app.getPath("userData"));
   welcomePending = false;
-  startPulse();
+  startDesktopBar();
   welcomeWin?.close();
 });
 
@@ -1075,7 +1110,7 @@ function wallpaperThumb() {
   } catch { return ""; }
 }
 function sendTheme() {
-  if (win && !win.isDestroyed()) win.webContents.setZoomFactor(scale());
+  publishDesktop();
   send("theme", { wallpaper: config.accent === "album" ? wallpaperThumb() : "", accent: /^#[0-9a-f]{6}$/i.test(config.accent) ? config.accent : "album", idleHide: !!config.idleHide, pet: config.pet !== false, powerAnim: config.powerAnim !== false, powerAnimStyle: config.powerAnimStyle === "subtle" ? "subtle" : "cinematic", name: displayName(), petPack: loadPet(config.customPet), studio: studio.forNotch(config) });
 }
 // the name the pet and the dashboard greet you by: the one from settings, else the Windows account name
@@ -1289,7 +1324,7 @@ function toggleStopwatch() {
 
 // ---- login item ----
 // unpackaged, electron.exe needs the app folder as an argument or it opens its default app
-const loginOpts = { name: "Islet Pulse", path: process.execPath, args: app.isPackaged ? [] : [path.resolve(__dirname, "..")] };
+const loginOpts = { name: "Abreus Desktop Bar", path: process.execPath, args: app.isPackaged ? [] : [path.resolve(__dirname, "..")] };
 const login = () => app.getLoginItemSettings(loginOpts).openAtLogin;
 const setLogin = on => app.setLoginItemSettings({ ...loginOpts, openAtLogin: on });
 // Updates are manual. Never install a release from the upstream feed.
@@ -1299,7 +1334,7 @@ function buildMenu() {
   const current = targetDisplay().id;
   tray.setContextMenu(Menu.buildFromTemplate([
     ...(failedHotkeys.size ? [{ label: `Taken by another app: ${[...failedHotkeys].join(", ")}`, enabled: false }, { type: "separator" }] : []),
-    { label: "Show / hide Islet Pulse  (Ctrl+Alt+N)", click: () => send("toggle") },
+    { label: "Mostrar / ocultar Abreus Desktop Bar  (Ctrl+Alt+N)", click: () => send("toggle") },
     {
       label: timerEnd ? "Timer (running)" : "Timer", submenu: [
         ...[5, 15, 25, 50].map(m => ({ label: `${m} minutes`, click: () => setTimer(m) })),
@@ -1328,7 +1363,7 @@ function buildMenu() {
       },
     {
       label: "Connect to Claude Code and Codex", type: "checkbox", checked: hooksOn(),
-      click: () => { try { setHooks(!hooksOn()); } catch (e) { dialog.showErrorBox("Islet couldn't change the hooks", e.message); } buildMenu(); },
+      click: () => { try { setHooks(!hooksOn()); } catch (e) { dialog.showErrorBox("Abreus Desktop Bar couldn't change the hooks", e.message); } buildMenu(); },
     },
     ...(bridgeError && hooksOn() ? [{ label: `No agent status: ${bridgeError}`, enabled: false }] : []),
     { label: "Do Not Disturb", type: "checkbox", checked: dndActive(), click: toggleDnd },
@@ -1346,12 +1381,12 @@ function buildMenu() {
       .map(([label, id]) => ({ label, click: () => send("petScene", id) })) },
     { label: "Start with Windows", type: "checkbox", checked: login(), click: () => { setLogin(!login()); buildMenu(); } },
     { type: "separator" },
-    { label: "Quit", click: () => { app.isQuitting = true; app.quit(); } },
+    { label: "Encerrar", click: () => { app.isQuitting = true; app.quit(); } },
   ]));
 }
 function makeTray() {
   tray = new Tray(APP_ICON);
-  tray.setToolTip("Islet Pulse");
+  tray.setToolTip("Abreus Desktop Bar");
   buildMenu();
 }
 
@@ -1359,13 +1394,15 @@ app.whenReady().then(() => {
   loadConfig();
   welcomePending = needsWelcome(app.getPath("userData"));
   if (welcomePending) openWelcome();
-  else startPulse();
+  else startDesktopBar();
 });
 
 // Defer global shortcuts, background helpers and the always-on-top window
 // until the user can quit any other copy of Islet and choose integrations.
-function startPulse() {
-  lidCtl().turnOff();
+function startDesktopBar() {
+  runScript("device.ps1", []).then(info => { machine = info || {}; publishDesktop(); if (isNotebook()) lidCtl().turnOff(); });
+  readDesktop();
+  setInterval(readDesktop, 3000);
   spotify.init(app.getPath("userData"), () => { refreshSpotifyExtras(); buildMenu(); send("spotifyReconnect", "Spotify needs reconnecting. Choose Connect Spotify account from the tray."); });
   ipcMain.on("hover", (_, over) => { if (!shaped) win.setIgnoreMouseEvents(!over, { forward: true }); });
   createWindow();
@@ -1443,6 +1480,7 @@ function startPulse() {
 app.on("window-all-closed", e => e.preventDefault());
 app.on("before-quit", () => { app.isQuitting = true; });
 app.on("will-quit", () => {
+  edge.stop();
   phoneDrop.stop();
   btConnect.stop();
   globalShortcut.unregisterAll();

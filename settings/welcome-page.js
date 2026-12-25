@@ -7,7 +7,7 @@ field("continue").addEventListener("click", async () => {
   try {
     await window.welcome.finish({ login: field("login").checked, notifications: field("notifications").checked, hooks: field("hooks").checked });
   } catch (e) {
-    field("status").textContent = `Não foi possível iniciar o Pulse. ${e.message}`;
+    field("status").textContent = `Não foi possível iniciar a barra. ${e.message}`;
     field("continue").disabled = false;
   }
 });

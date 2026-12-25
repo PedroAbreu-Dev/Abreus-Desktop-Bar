@@ -1,40 +1,47 @@
-# Islet Pulse
+# Abreus Desktop Bar
 
-Uma ilha interativa para Windows, inspirada na Dynamic Island do iPhone. Este fork do [Islet](https://github.com/goprocker/Islet) mantém as ferramentas do projeto original e traz uma interface compacta para música e temporizadores.
+Uma barra de menus para Windows com um recorte preto integrado ao topo da tela. No centro, o recorte se expande para mostrar o player, o relógio e os temporizadores. Os menus e os controles continuam acessíveis nas laterais.
 
-![Player expandido do Islet Pulse com capa e controles de reprodução](docs/pulse.png)
+![Barra escura em um desktop com o player aberto](docs/desktop-bar.jpg)
 
-## Como usar
+![Barra clara em um notebook com música e temporizador](docs/notebook-bar.jpg)
 
-Feche o Islet original pelo menu da bandeja do Windows (**Quit**). Os dois aplicativos usam a mesma posição na tela e os mesmos atalhos.
+As capturas mostram a interface do aplicativo em um teste com dados simulados.
 
-- **Em repouso**, a ilha é uma cápsula preta de 126 × 37 pixels. Clique ou mantenha o ponteiro sobre ela para ver o relógio e o temporizador.
-- **Com música**, a ilha mostra a capa e o indicador de reprodução. Expanda para pausar, trocar de faixa ou arrastar a barra de progresso. Os comandos disponíveis dependem da sessão de mídia do Windows.
-- **Com música e temporizador**, toque no círculo laranja para acessar o tempo sem interromper a música.
-- **Para abrir o painel completo**, clique nos três pontos. Use a seta para voltar ou Esc para recolher a ilha.
-- **Ctrl + Alt + N** alterna entre expandir, ocultar e mostrar. **Ctrl + Alt + M** move a ilha para outro monitor.
+## Primeira abertura
 
-Em **Settings → Look → Shape**, selecione **Pulse** ou volte às formas originais. Em **Motion**, escolha a animação ou desative-a com **Off**. Os painéis herdados do Islet estão em inglês.
+Feche o Islet ou o Pulse pelo menu da bandeja (**Quit**) para liberar os atalhos. Abra **Abreus Desktop Bar**, escolha as integrações desejadas e clique em **Iniciar a barra**. O aplicativo salva as preferências em `%APPDATA%\Abreus Desktop Bar`.
 
-O Pulse guarda suas preferências em `%APPDATA%\Islet Pulse`. A inicialização com o Windows, as notificações e a integração com agentes são opcionais. Os hooks dos agentes alteram as configurações compartilhadas do Claude Code e do Codex. As atualizações deste fork são manuais.
+- **Menu A** abre os ajustes, informações do sistema, busca e opções de monitor. O nome ao lado identifica o aplicativo em foco. Os menus são da própria barra.
+- **Recorte central** mostra os controles de mídia quando há reprodução e atalhos para notas, arquivos e controles quando está em repouso. Expanda com um clique ou mantenha o ponteiro sobre o recorte. Use Esc para recolher.
+- **Indicadores** dão acesso à Central de Controle, ao volume e à busca. Clique na data para consultar o calendário.
+- **Ctrl + Alt + N** alterna entre expandir, ocultar e mostrar. **Ctrl + Alt + M** move a barra para o próximo monitor.
 
-## Executar a partir do código
+## Desktop e notebook
 
-Use Windows e Node.js 22.12 ou superior. No diretório do projeto, execute
+O modo automático lê o tipo de gabinete e a categoria do computador informados pelo Windows. Se esses dados estiverem ausentes, verifica a presença de bateria. Quando o Windows não consegue identificar o equipamento, a barra usa uma apresentação neutra. Em **A → Ajustes da barra → Aparência → Tipo de computador**, é possível fixar o modo manualmente.
+
+No desktop, o indicador exibe o uso da CPU. No notebook, a barra exibe a carga quando houver uma bateria reconhecida e disponibiliza controles de brilho e tampa em máquinas compatíveis. A escolha entre aparência clara e escura é independente do tipo de computador.
+
+## Integração com o Windows
+
+No formato **MacBook**, o aplicativo usa uma AppBar para reservar a faixa superior do monitor escolhido. Ocultar ou encerrar a barra libera a reserva. Se o Windows bloquear o componente nativo, a barra pode se sobrepor às janelas. A opção **Reservar espaço no topo** permite desativar a reserva.
+
+Os demais formatos exibem apenas a ilha. A inicialização com o Windows, a exibição de notificações e os hooks do Claude Code e do Codex são opcionais. Os hooks alteram as configurações compartilhadas desses aplicativos. As atualizações da barra são manuais. Parte dos painéis herdados ainda está em inglês.
+
+## Desenvolvimento
+
+Use Windows, PowerShell e Node.js 22.12 ou superior. No diretório do projeto, execute
 
 ```powershell
 npm ci
 npm start
 ```
 
-Para criar o instalador por usuário em `dist`, execute `npm run dist`. Os instaladores publicados no repositório original correspondem à versão original do Islet.
-
-## Verificação
-
-`npm test` executa a suíte de testes. Alguns testes de integração exigem uma sessão interativa do Windows, PowerShell e permissões para configurar arquivos temporários.
-
-`npm run test:pulse` abre o renderer do Electron com dados fictícios, verifica o tamanho das telas e o envio dos comandos do player e salva as capturas em `local/pulse-test`. O teste não controla a reprodução de mídia do computador.
+- `npm run dist` cria um instalador por usuário na pasta `dist`.
+- `npm test` executa os testes de lógica e integração. Alguns dependem de uma sessão interativa do Windows e das permissões locais.
+- `npm run test:desktop` testa o renderer e o preload no Electron com dados simulados. As capturas ficam em `local/pulse-test`. O teste não registra uma AppBar nem controla a mídia do computador.
 
 ## Créditos
 
-Baseado no [Islet de goprocker](https://github.com/goprocker/Islet), sob a [licença MIT](LICENSE). Projeto independente, sem vínculo com a Apple.
+Projeto independente baseado no [Islet de goprocker](https://github.com/goprocker/Islet), sob a [licença MIT](LICENSE). Sem vínculo com a Apple.

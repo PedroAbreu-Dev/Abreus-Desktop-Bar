@@ -133,7 +133,7 @@ const COMMANDS = [
   { id: "bluetooth-toggle", title: "Turn Bluetooth on or off", sub: "Switch the Bluetooth radio", keywords: ["bluetooth", "toggle"], radio: "bluetooth" },
   { id: "sound-settings", title: "Sound settings", sub: "Open Windows sound settings", keywords: ["volume", "audio", "speaker", "microphone", "mic"], uri: "ms-settings:sound" },
   { id: "display-settings", title: "Display settings", sub: "Open Windows display settings", keywords: ["brightness", "screen", "monitor", "night light"], uri: "ms-settings:display" },
-  { id: "islet-settings", title: "Islet settings", sub: "Open Islet's settings", keywords: ["preferences", "options", "notch"], islet: "settings" },
+  { id: "islet-settings", title: "Abreus Desktop Bar", sub: "Ajustes da barra", keywords: ["preferences", "options", "notch"], islet: "settings" },
 ];
 
 // Islet's own tools: typing a name opens that panel in the notch
@@ -144,6 +144,6 @@ const TOOLS = [
   ["timerPanel", "Timer and focus", ["pomodoro", "stopwatch", "focus"]], ["shelfPanel", "File shelf", ["files", "drop"]],
   ["colorPanel", "Colour picker", ["color", "hex", "eyedropper"]], ["sysPanel", "System", ["cpu", "memory", "ram", "disk"]],
   ["aiPanel", "AI coding", ["claude", "codex", "agent"]], ["devPanel", "Dev", ["git", "ports", "snippets", "jwt", "json", "decode"]],
-].map(([panel, title, keywords]) => ({ id: "tool:" + panel, title, sub: "Islet tool", keywords, panel }));
+].map(([panel, title, keywords]) => ({ id: "tool:" + panel, title, sub: "Abreus Desktop Bar", keywords, panel }));
 
 module.exports = { scanFiles, withFiles, score, rank, appsFromLinks, appsFromStartApps, scanStartMenu, scanStartMenuAsync, COMMANDS, TOOLS };

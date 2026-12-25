@@ -1,9 +1,9 @@
-/* Islet Pulse. Keep all alternate shapes available through Theme Studio. */
+/* Abreus Desktop Bar. Keep all alternate shapes available through Theme Studio. */
 .pulseSurface, .pulseHome, .pulseNote, .pulseBars, .pulseTimerIcon, .pulseMore,
 #pulseBack, #pulseClosePanel, #pulseTime, #pulseOrbit { display: none; }
 #notch.charging::before, #notch.charging::after { content: none; animation: none; }
 
-#notch[data-shape="pulse"] {
+#notch:is([data-shape="pulse"],[data-shape="mac"]) {
   --amber: #ff9f0a;
   --meter: color-mix(in srgb, var(--accent), white 16%);
   --enter: linear(0, .065 4%, .237 10%, .577 20%, .827 30%, .96 40%, 1.023 52%, 1.018 65%, .999 87%, 1);
@@ -170,10 +170,10 @@
   }
 }
 @keyframes pulseBeat { from { transform: scaleY(.32); } to { transform: scaleY(1); } }
-:root[data-motion="smooth"] #notch[data-shape="pulse"] { --morph: .37s cubic-bezier(.2,.75,.22,1); }
-:root[data-motion="snappy"] #notch[data-shape="pulse"] { --morph: .22s var(--enter); }
-:root[data-motion="off"] #notch[data-shape="pulse"] *,
-:root[data-motion="off"] #notch[data-shape="pulse"] { transition: none; animation: none; }
+:root[data-motion="smooth"] #notch:is([data-shape="pulse"],[data-shape="mac"]) { --morph: .37s cubic-bezier(.2,.75,.22,1); }
+:root[data-motion="snappy"] #notch:is([data-shape="pulse"],[data-shape="mac"]) { --morph: .22s var(--enter); }
+:root[data-motion="off"] #notch:is([data-shape="pulse"],[data-shape="mac"]) *,
+:root[data-motion="off"] #notch:is([data-shape="pulse"],[data-shape="mac"]) { transition: none; animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  #notch[data-shape="pulse"], #notch[data-shape="pulse"] * { transition: none !important; animation: none !important; }
+  #notch:is([data-shape="pulse"],[data-shape="mac"]), #notch:is([data-shape="pulse"],[data-shape="mac"]) * { transition: none !important; animation: none !important; }
 }

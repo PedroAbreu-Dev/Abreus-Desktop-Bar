@@ -226,11 +226,12 @@ function battIcon(level, charging) {
   const w = Math.max(1, Math.round(14 * level));
   return `<svg viewBox="0 0 20 10" aria-hidden="true"><rect class="shell" x=".5" y=".5" width="16" height="9" rx="2.5"/><rect class="cap" x="17.5" y="3" width="1.5" height="4" rx=".7"/><rect class="lvl" x="1.5" y="1.5" width="${w}" height="7" rx="1.5"/>${charging ? '<path class="bolt" d="M10.2 .4 5.4 5.8h2.9L7.2 9.6 12 4.2H9.1z"/>' : ""}</svg>`;
 }
-let battery = null;
+let battery = null, notebookBattery = false, refreshBattery = () => {};
 // plug in / unplug: black hole. Only real transitions play (first report just sets the state),
 // flaky connectors are debounced, and a new event interrupts whatever is playing
 let ac = null, acTimer;
 window.bridge.onPower(({ ac: now }) => {
+  if (!notebookBattery) return;
   clearTimeout(acTimer);
   acTimer = setTimeout(() => {
     if (ac === null || now === ac) { ac = now; return; }
@@ -241,8 +242,15 @@ window.bridge.onPower(({ ac: now }) => {
   }, 200);
 });
 navigator.getBattery?.().then(b => {
-  battery = b;
-  const show = () => {
+  const show = refreshBattery = () => {
+    battery = notebookBattery ? b : null;
+    if (!battery) {
+      $("batt").hidden = $("pillBatt").hidden = true;
+      $("power").textContent = "";
+      notch.classList.remove("charging");
+      clearTimeout(acTimer); ac = null;
+      return;
+    }
     const pct = Math.round(b.level * 100);
     for (const el of [$("batt"), $("pillBatt")]) {
       // rebuilt only when it changes: a new icon restarts its glow, and Windows sends time updates often
@@ -259,6 +267,7 @@ navigator.getBattery?.().then(b => {
     $("power").textContent = b.charging ? (b.level >= 1 ? "Fully charged" : known ? `Full in ${left(est)}` : "Charging") : known ? `${left(est)} left` : "On battery";
     $("pillBatt").hidden = !b.charging; // pill only shows it while plugged in
     notch.classList.toggle("charging", b.charging);
+    document.dispatchEvent(new Event("batteryupdate"));
   };
   show();
   b.addEventListener("chargingchange", show);
@@ -268,7 +277,7 @@ navigator.getBattery?.().then(b => {
   // one short pop on plug-in, no loop
   let popTimer;
   b.addEventListener("chargingchange", () => {
-    if (!b.charging) return;
+    if (!notebookBattery || !b.charging) return;
     for (const el of [$("batt"), $("pillBatt")]) el.classList.add("plugged");
     clearTimeout(popTimer);
     popTimer = setTimeout(() => { for (const el of [$("batt"), $("pillBatt")]) el.classList.remove("plugged"); }, 700);
@@ -277,7 +286,7 @@ navigator.getBattery?.().then(b => {
   const warnedSteps = new Set();
   b.addEventListener("levelchange", () => {
     // one pop-up even when a fast drop passes several steps at once
-    if (window.LowBattery.lowBatterySteps(b.level, b.charging, warnedSteps).length)
+    if (notebookBattery && window.LowBattery.lowBatterySteps(b.level, b.charging, warnedSteps).length)
       toast({ app: "Battery", svg: NOTE_ICONS.batteryLow, color: "#d1453b", ...window.LowBattery.warningText(b.level, b.dischargingTime) });
   });
 });
@@ -1396,7 +1405,6 @@ notch.addEventListener("drop", e => {
 // ---- weather + downloads ----
 window.bridge.onWeather(w => { wx = w; render(); });
 window.bridge.onDownloads(list => { dls = list; render(); });
-window.bridge.onUpdateReady(v => toast({ update: true, app: "Islet", svg: NOTE_ICONS.update, color: "#30d158", title: `Islet ${v} is ready`, body: "Click to restart and update, or it installs when you quit.", ms: 10000 }));
 window.bridge.onDownloadDone(d => toast({ quiet: true, id: d.id, app: "Downloads", svg: NOTE_ICONS.download, color: "#0a84ff", title: d.name, body: "Downloaded. Click to show in folder." }));
 window.bridge.onScreenshot(d => toast({ quiet: true, id: d.id, app: "Screenshot", svg: NOTE_ICONS.image, color: "#30d158", title: d.name, body: "On the shelf. Drag it out, or click to show in folder." }));
 
@@ -1765,9 +1773,22 @@ function sendBox() {
   const r = notch.getBoundingClientRect();
   const box = { x: Math.max(0, Math.floor(r.left)), y: Math.max(0, Math.floor(r.top)),
     width: r.width ? Math.ceil(r.right) - Math.floor(r.left) : 0, height: Math.ceil(r.bottom) - Math.floor(r.top) };
-  const key = `${box.x},${box.y},${box.width},${box.height}`;
+  const bar = $("desktopBar"), popup = $("barPopup");
+  box.bar = !bar.hidden;
+  box.hidden = notch.classList.contains("hidden");
+  if (box.bar) {
+    bar.style.setProperty("--cut", r.width / 2 + "px");
+    bar.classList.toggle("expanded", r.width > 455);
+    bar.classList.toggle("medium", r.width > 295 && r.width <= 455);
+    if (!popup.hidden) {
+      const menu = popup.getBoundingClientRect();
+      box.menu = { x: menu.x, y: menu.y, width: menu.width, height: menu.height };
+    }
+  }
+  const key = JSON.stringify(box);
   if (key !== boxSent) { boxSent = key; window.bridge.notchBox(box); }
 }
 bindPulse();
+bindDesktop();
 new ResizeObserver(sendBox).observe(notch);
 sendBox();

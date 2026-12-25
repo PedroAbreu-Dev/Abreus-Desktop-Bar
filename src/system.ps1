@@ -75,7 +75,7 @@ $last = ""
 $fsPrev = $false; $fsStable = $false
 while ($true) {
   $fsPid = [Fg]::Fullscreen()
-  $own = $fsPid -and ((Get-Process -Id $fsPid).ProcessName -match '^(electron|islet)$')
+  $own = $fsPid -and ((Get-Process -Id $fsPid).ProcessName -match '^(electron|islet|Abreus Desktop Bar|Abreus-Desktop-Bar)$')
   # change only after two equal readings, so a focus blip doesn't flash the notch
   $fsNow = [bool]($fsPid -and -not $own)
   if ($fsNow -eq $fsPrev) { $fsStable = $fsNow }

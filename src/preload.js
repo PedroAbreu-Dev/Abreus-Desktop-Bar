@@ -2,6 +2,8 @@ const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 const on = ch => fn => ipcRenderer.on(ch, (_, d) => fn(d));
 contextBridge.exposeInMainWorld("bridge", {
+  onDesktop: on("desktop"),
+  desktopAction: action => ipcRenderer.send("desktopAction", action),
   onMedia: on("media"),
   onClaude: on("claude"),
   aiLimits: () => ipcRenderer.invoke("aiLimits"),

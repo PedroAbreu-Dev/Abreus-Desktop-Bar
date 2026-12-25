@@ -3,15 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
-<title>Islet Pulse</title>
+<title>Abreus Desktop Bar</title>
 <link rel="stylesheet" href="settings.css">
 <style>
   main { padding: 20px 24px; }
   h1 { font-size: 23px; gap: 12px; }
-  .symbol { display: flex; gap: 3px; align-items: center; justify-content: center; height: 31px; width: 62px; border-radius: 20px; background: #000; border: 1px solid #39393c; }
-  .symbol i { width: 3px; height: 6px; background: #ffab5d; border-radius: 3px; }
-  .symbol i:nth-child(even) { height: 12px; }
-  .symbol i:nth-child(3) { height: 18px; }
   .intro { color: #bdbdc4; margin: 10px 0 18px; }
   section { margin-bottom: 16px; }
   .row { padding: 10px 13px; }
@@ -26,23 +22,23 @@
 </head>
 <body>
 <main>
-  <h1><span class="symbol" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Islet Pulse</h1>
-  <p class="intro">A ilha vai aparecer no topo da tela. Se o Islet original estiver aberto, selecione <strong>Quit</strong> no ícone da bandeja antes de começar.</p>
+  <h1><img src="mark.svg" width="36" height="36" alt="">Abreus Desktop Bar</h1>
+  <p class="intro">Se o Islet ou o Pulse estiver aberto, escolha <strong>Quit</strong> na bandeja do Windows para evitar duas barras e atalhos em conflito.</p>
   <section>
     <h2>Como usar</h2>
-    <div class="row"><span>Expandir a ilha</span><span>Passe o mouse ou clique</span></div>
-    <div class="row"><span>Abrir o painel completo</span><span>Clique nos três pontos</span></div>
+    <div class="row"><span>Expandir o recorte</span><span>Passe o mouse ou clique</span></div>
+    <div class="row"><span>Abrir os ajustes</span><span>Menu A no canto esquerdo</span></div>
     <div class="row"><span>Expandir, ocultar e mostrar</span><kbd>Ctrl + Alt + N</kbd></div>
     <div class="row"><span>Trocar de monitor</span><kbd>Ctrl + Alt + M</kbd></div>
   </section>
   <section>
     <h2>Integrações opcionais</h2>
     <label class="row"><span>Iniciar com o Windows</span><input type="checkbox" id="login"></label>
-    <label class="row"><span>Exibir notificações na ilha<small>Os avisos do Windows continuam ativos.</small></span><input type="checkbox" id="notifications"></label>
+    <label class="row"><span>Exibir notificações na barra<small>Os avisos do Windows continuam ativos.</small></span><input type="checkbox" id="notifications"></label>
     <label class="row"><span>Conectar ao Claude Code e ao Codex<small>Instala os hooks e salva uma cópia das configurações anteriores. Requer Node.js.</small></span><input type="checkbox" id="hooks"></label>
-    <p class="hint">Você pode mudar essas opções nos ajustes do Pulse.</p>
+    <p class="hint">Você pode mudar essas opções nos ajustes da barra.</p>
   </section>
-  <button id="continue" type="button">Iniciar o Pulse</button>
+  <button id="continue" type="button">Iniciar a barra</button>
   <p class="status" id="status" role="status"></p>
 </main>
 <script src="welcome-page.js"></script>
