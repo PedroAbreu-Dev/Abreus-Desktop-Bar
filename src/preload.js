@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld("bridge", {
   onMedia: on("media"),
   onClaude: on("claude"),
   onAiChanged: on("aiChanged"),
+  onCodexAlert: on("codexAlert"),
   aiLimits: (localOnly = false) => ipcRenderer.invoke("aiLimits", localOnly),
   onToggle: on("toggle"),
   onPetScene: on("petScene"),

@@ -30,7 +30,7 @@ function codexLimits(text) {
       if (!w || !Number.isFinite(w.used_percent)) continue;
       if (![300, 10080].includes(w.window_minutes) || w.used_percent < 0) continue;
       const key = w.window_minutes === 300 ? "session" : "week";
-      out[key] = { pct: Math.min(100, Math.round(w.used_percent)), resetsAt: Number.isFinite(w.resets_at) ? w.resets_at * 1000 : null };
+      out[key] = { pct: Math.min(100, Math.floor(w.used_percent)), resetsAt: Number.isFinite(w.resets_at) ? w.resets_at * 1000 : null };
     }
     let at = null;
     try { at = Date.parse(JSON.parse(lines[i]).timestamp) || null; } catch {}

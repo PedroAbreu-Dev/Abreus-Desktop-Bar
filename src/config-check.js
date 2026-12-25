@@ -7,6 +7,7 @@ const clock = v => text(v) && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 const time = v => v === "" || clock(v);
 const number = v => typeof v === "number" && Number.isFinite(v);
 const CHECKS = {
+  ...require("./codex-quota").CHECKS,
   deviceMode: v => ["auto", "desktop", "notebook"].includes(v), reserveBar: bool,
   barStyle: v => ["dark", "light"].includes(v),
   spotifyClientId: text, calendarIcsUrl: text, weatherCity: text, downloadsFolder: text,

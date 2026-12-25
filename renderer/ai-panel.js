@@ -45,7 +45,35 @@ function createAgentsPanel(getSessions, closeClassic) {
   const settings = () => { $("aiClose").click(); bridge.openSettings("agents"); };
   const activeSessions = () => getSessions().filter(s => providers.includes(s.agent || "claude"));
   const agentNames = () => providers.map(key => names[key]).join(" e do ");
-  function quota(label, data) {
+  function forecastLine(key, w, prediction) {
+    const now = Date.now();
+    if (!w || !w.resetsAt || w.resetsAt <= now || report.quotaPrefs?.codexForecast === false) return null;
+    const title = key === "week" ? "Previsão semanal" : "Previsão de 5 horas";
+    const wrap = box("aiForecast");
+    const head = box("aiHeading", text(title));
+    let detail;
+    if (w.pct >= 100) {
+      head.append(text("Limite atingido", "aiDue"));
+      wrap.dataset.kind = "before";
+    } else if (!prediction || prediction.status === "learning") {
+      detail = "Ainda há poucas variações de uso para estimar o horário.";
+    } else if (prediction.status === "stale" || prediction.freshUntil <= now || prediction.at <= now) {
+      detail = "Aguardando uma leitura recente do Codex.";
+    } else {
+      const { at, span, change, early, status } = prediction;
+      const before = status === "before";
+      const when = (date(at) === date(now) ? "hoje" : date(at)) + " às " + clock(at);
+      wrap.dataset.kind = status;
+      head.append(text(before ? "100% " + when : "Renova antes dos 100%", "aiDue"));
+      detail = (early ? "Estimativa inicial" : "Ritmo observado") + " · +" + change + " pontos em " + aiRemaining(span);
+      wrap.title = "O uso aumentou " + change + " pontos percentuais em " + aiRemaining(span) +
+        ". A projeção considera que esse ritmo se mantenha até a renovação.";
+    }
+    wrap.append(head);
+    if (detail) wrap.append(note(detail));
+    return wrap;
+  }
+  function quota(label, data, prefs) {
     const w = aiWindow(data, Date.now());
     const line = box("aiQuota", text(label));
     if (!w || w.expired) {
@@ -55,7 +83,8 @@ function createAgentsPanel(getSessions, closeClassic) {
     const fill = el("i");
     fill.style.width = w.used + "%";
     const bar = box("aiTrack", fill);
-    bar.dataset.level = w.used >= 90 ? "high" : w.used >= 75 ? "mid" : "normal";
+    const high = prefs?.codexCritical ?? 90, mid = prefs?.codexWarning ?? 75;
+    bar.dataset.level = high && w.used >= high ? "high" : mid && w.used >= mid ? "mid" : "normal";
     const reset = w.reset ? date(w.reset) + " às " + clock(w.reset) : "";
     const subtitle = text(w.reset ? "Renova em " + aiRemaining(w.reset - Date.now()) : "Sem previsão", "aiReset");
     subtitle.title = reset ? "Renovação em " + reset : "";
@@ -73,7 +102,14 @@ function createAgentsPanel(getSessions, closeClassic) {
       header.append(source);
       const card = box("aiCard ai-" + key, header);
       if (plan?.session || plan?.week) {
-        card.append(quota("5 horas", plan.session), quota("Semanal", plan.week));
+        const prefs = key === "codex" ? report.quotaPrefs : null;
+        card.append(quota("5 horas", plan.session,prefs), quota("Semanal", plan.week,prefs));
+        if (key === "codex") {
+          for (const windowKey of ["session", "week"]) {
+            const line = forecastLine(windowKey, plan[windowKey], data.forecast?.[windowKey]);
+            if (line) card.append(line);
+          }
+        }
       } else if (week?.samples) {
         const local = box("aiLocal");
         for (const [title, period] of [["Últimas 5h", data.session], ["Últimos 7 dias", week]]) {
@@ -253,5 +289,5 @@ function createAgentsPanel(getSessions, closeClassic) {
     activity(false);
     if (open) refresh(false);
   });
-  return { open:show, close };
+  return { open:show, close, overview:() => go(0) };
 }

@@ -159,7 +159,7 @@
   & .tools { justify-content: center; }
   & .dock { background: #18181a; box-shadow: none; border-radius: 23px; }
   & .dock button { border-radius: 17px; }
-  &.toast:not(.open):has(#tBar:not([hidden])) {
+  &.toast:not(.open,.quotaToast):has(#tBar:not([hidden])) {
     width: 240px; height: 45px;
     & .toastv { align-items: center; padding: 0 18px; }
     & .tmeta { width: auto; flex: 1; }

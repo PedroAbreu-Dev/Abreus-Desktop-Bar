@@ -3,13 +3,14 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { codexLimits } = require("./usage");
+const { forecast } = require("./codex-quota");
 const WEEK = 7 * 86400000;
 const count = n => Number.isSafeInteger(n) && n >= 0 ? n : 0;
 const modelName = s => typeof s === "string" && /^[\w.:/-]{1,95}$/.test(s) ? s : "";
 const total = () => ({ input:0, output:0, cached:0, tokens:0, samples:0 });
 
 function newReport() {
-  return { samples:[], plan:null, model:"", lastTotal:0, partial:false };
+  return { samples:[], readings:new Map(), plan:null, model:"", lastTotal:0, partial:false };
 }
 function parseUsage(agent, text) {
   const report = newReport();
@@ -35,7 +36,11 @@ function record(agent, line, report) {
   }
   if (line.includes('"rate_limits"')) {
     const next = codexLimits(line);
-    if (next && (!report.plan || next.at >= report.plan.at)) report.plan = next;
+    if (next) {
+      const minute = Math.floor(next.at / 60000);
+      if (next.at >= (report.readings.get(minute)?.at || 0)) report.readings.set(minute, next);
+      if (!report.plan || next.at >= report.plan.at) report.plan = next;
+    }
   }
   if (e.type === "turn_context") report.model = modelName(e.payload?.model) || report.model;
   if (e.payload?.type !== "token_count") return;
@@ -62,9 +67,15 @@ function summarizeUsage(files, now, partial = false) {
     date.setDate(date.getDate() + 1);
   }
   const session = total(), week = total(), unique = new Map();
+  const readings = [];
   let plan = null, at = 0, model = "", modelAt = 0;
   for (const file of files) {
-    if (file.plan && (!plan || file.plan.at > plan.at)) plan = file.plan;
+    for (const point of file.readings?.values() || []) {
+      if (point.at <= now && now - point.at <= WEEK) {
+        readings.push(point);
+        if (!plan || point.at > plan.at) plan = point;
+      }
+    }
     for (const s of file.samples) {
       if (s.at > now || now - s.at > WEEK) continue;
       const key = s.id || s;
@@ -83,7 +94,7 @@ function summarizeUsage(files, now, partial = false) {
     const day = days.findLast(d => s.at >= d.start);
     if (day) add(day, s);
   }
-  return { days, session, week, plan, model, at:at || null, partial };
+  return { days, session, week, plan, model, at:at || null, partial, ...(plan && { forecast:forecast(readings,plan,now) }) };
 }
 
 // Streaming keeps even multi-GB session histories out of the UI process.
@@ -94,7 +105,7 @@ async function scanLog(agent, f, scratch, previous, now) {
   const append = previous?.ended && previous.ino === f.ino && previous.birth === f.birth &&
     previous.size < f.size && previous.mtime <= f.mtime;
   let pos = append ? previous.size : 0;
-  const report = append ? { ...previous.report, samples:previous.report.samples.filter(s => s.at >= now - WEEK) } : newReport();
+  const report = append ? { ...previous.report, readings:new Map([...previous.report.readings].filter(([,p]) => p.at >= now - WEEK)), samples:previous.report.samples.filter(s => s.at >= now - WEEK) } : newReport();
   const handle = await fs.open(f.file, "r");
   let parts = [], length = 0, skip = false, ended = false;
   function piece(bytes, end) {
@@ -128,31 +139,37 @@ async function scanLog(agent, f, scratch, previous, now) {
   return { ...f, ended, report };
 }
 
+async function recentLogs(root, now) {
+  let partial = false;
+  const recent = [];
+  async function walk(dir) {
+    let entries;
+    try { entries = await fs.readdir(dir, { withFileTypes:true }); }
+    catch (err) { if (err.code !== "ENOENT") partial = true; return; }
+    for (const entry of entries) {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) { await walk(file); continue; }
+      if (!entry.isFile() || !entry.name.endsWith(".jsonl")) continue;
+      try {
+        const { size, mtimeMs:mtime, ino, birthtimeMs:birth } = await fs.stat(file);
+        if (size && mtime >= now - WEEK) recent.push({ file, size, mtime, ino, birth });
+      } catch { partial = true; }
+    }
+  }
+  await walk(root);
+  return { partial, recent:recent.sort((a,b) => b.mtime - a.mtime) };
+}
+
 // Only reuse counters for a growing file after a complete newline. Re-read
 // replacements and incomplete records, and drop files outside the week.
 function localReader(root, agent, budget = 16 * 1024 ** 3) {
   const cache = new Map();
   return async function read(now = Date.now()) {
-    let partial = false;
-    const recent = [];
-    async function walk(dir) {
-      let entries;
-      try { entries = await fs.readdir(dir, { withFileTypes:true }); }
-      catch (err) { if (err.code !== "ENOENT") partial = true; return; }
-      for (const entry of entries) {
-        const file = path.join(dir, entry.name);
-        if (entry.isDirectory()) { await walk(file); continue; }
-        if (!entry.isFile() || !entry.name.endsWith(".jsonl")) continue;
-        try {
-          const { size, mtimeMs:mtime, ino, birthtimeMs:birth } = await fs.stat(file);
-          if (size && mtime >= now - WEEK) recent.push({ file, size, mtime, ino, birth });
-        } catch { partial = true; }
-      }
-    }
-    await walk(root);
+    const listing = await recentLogs(root, now);
+    let { partial, recent } = listing;
     const keep = new Set(), reports = [], scratch = Buffer.allocUnsafe(512 * 1024);
     let remaining = budget;
-    for (const f of recent.sort((a,b) => b.mtime - a.mtime)) {
+    for (const f of recent) {
       if (f.size > remaining) { partial = true; continue; }
       remaining -= f.size;
       const hit = cache.get(f.file);
@@ -169,4 +186,4 @@ function localReader(root, agent, budget = 16 * 1024 ** 3) {
     return summarizeUsage(reports, now, partial);
   };
 }
-module.exports = { parseUsage, summarizeUsage, localReader };
+module.exports = { parseUsage, summarizeUsage, localReader, recentLogs };

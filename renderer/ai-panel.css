@@ -111,3 +111,24 @@
   height:100%; gap:4px;
   & .aiTop { display:none; }
 }
+
+:is(#barPopup,#aiPanel) #aiView .aiForecast {
+  padding-top:9px; border-top:1px solid var(--strokeAI); display:grid; gap:4px;
+  font-size:12px; font-weight:600;
+  & .aiHeading { flex-wrap:wrap; gap:4px 12px; }
+  & .aiDue { font-weight:650; color:var(--blueAI); }
+  &[data-kind="before"] .aiDue { color:var(--warnAI); }
+  &[data-kind="after"] .aiDue { color:var(--goodAI); }
+  & .aiNote { font-weight:450; }
+}
+
+#notch.quotaToast:not(.open) {
+  width:334px;
+  & .toastv { align-items:center; padding:10px 18px; }
+  & .tmeta { width:auto; flex:1; min-width:0; line-height:1.32; font-variant-numeric:tabular-nums; }
+  & #tTitle { font-size:14px; }
+  & #tBody { font-size:12px; }
+  & #tApp { font-weight:550; }
+  & #tBar { height:4px; border-radius:3px; }
+  & #tFill { border-radius:inherit; }
+}

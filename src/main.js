@@ -77,7 +77,8 @@ const mixer = require("./mixer");
 const recording = require("./recording");
 const studio = require("./theme-studio");
 const configPath = () => path.join(app.getPath("userData"), "config.json");
-const DEFAULTS = { deviceMode: "auto", reserveBar: true, barStyle: "dark", spotifyClientId: "", calendarIcsUrl: "", displayId: null, notifications: false, githubNotify: false, githubLive: false, hideInFullscreen: true, lyrics: true, permissionWaitSeconds: 8, dnd: false, dndFrom: "", dndTo: "", dndSkipUntil: 0, clipboardHistory: false, volumeHud: true, focusDnd: true, universalSearch: true, weatherCity: "", weatherUnit: "C", downloadsFolder: "", size: "normal", accent: "album", idleHide: false, hideWindowsBanners: false, powerAnim: true, powerAnimStyle: "subtle", themeBase: "midnight", pillShape: "mac", motion: "bouncy", pet: false, userName: "", customPet: "", screenshotShelf: false, agentUpdates: false, agentHooks: false, claudeEnabled: false, searchShortcutVersion: 1 };
+const quota = require("./codex-quota");
+const DEFAULTS = { ...quota.DEFAULTS, deviceMode: "auto", reserveBar: true, barStyle: "dark", spotifyClientId: "", calendarIcsUrl: "", displayId: null, notifications: false, githubNotify: false, githubLive: false, hideInFullscreen: true, lyrics: true, permissionWaitSeconds: 8, dnd: false, dndFrom: "", dndTo: "", dndSkipUntil: 0, clipboardHistory: false, volumeHud: true, focusDnd: true, universalSearch: true, weatherCity: "", weatherUnit: "C", downloadsFolder: "", size: "normal", accent: "album", idleHide: false, hideWindowsBanners: false, powerAnim: true, powerAnimStyle: "subtle", themeBase: "midnight", pillShape: "mac", motion: "bouncy", pet: false, userName: "", customPet: "", screenshotShelf: false, agentUpdates: false, agentHooks: false, claudeEnabled: false, searchShortcutVersion: 1 };
 let config = { ...DEFAULTS };
 // only a missing file is created; one that can't be read or parsed (a hand edit in
 // progress, a half-written save) is left alone and the current settings stay in use.
@@ -444,6 +445,7 @@ function readSession(t, entries) {
 const { usageReader } = require("./ai-reader");
 let aiReader;
 const codexDir = path.join(os.homedir(), ".codex", "sessions");
+const quotaMonitor = require("./codex-monitor").createMonitor(barProfile, codexDir, alert => send("codexAlert", alert));
 // Uses the login Claude Code already keeps; the token only ever goes to api.anthropic.com.
 // Never refreshed here: an expired token just means no percentages until Claude Code renews it.
 let planCache = { at: 0, v: null };
@@ -467,8 +469,9 @@ ipcMain.handle("aiLimits", async (event, localOnly) => {
   aiReader ||= usageReader(claudeEnabled ? projectsDir : null, codexDir);
   const [[claude, codex], plan] = await Promise.all([aiReader.read(), !claudeEnabled || localOnly ? planCache.v : claudePlan()]);
   if (claudeEnabled !== config.claudeEnabled) return null;
+  if (codex?.plan) quotaMonitor.observe(codex.plan);
   return {
-    claudeEnabled,
+    claudeEnabled, quotaPrefs:quota.preferences(config),
     ...(claudeEnabled && { claude: claude && { ...claude, plan: plan && { ...plan, at: planCache.at } } }),
     codex, checked: Date.now(), connected: hooksOn(), bridgeError: !!bridgeError,
   };
@@ -1065,7 +1068,7 @@ function saveSettings(v) {
   const time = x => (clock(x) ? x : "");
   const calendarLink = calendar.cleanLink(str(v.calendarIcsUrl)); // null: not a link, so the old one stays
   const next = {
-    ...config,
+    ...config, ...quota.preferences({ ...config, ...v }),
     deviceMode: ["desktop", "notebook"].includes(v.deviceMode) ? v.deviceMode : "auto",
     reserveBar: v.reserveBar !== false,
     barStyle: v.barStyle === "light" ? "light" : "dark",
@@ -1094,6 +1097,11 @@ function saveSettings(v) {
   buildMenu();
   return { ...settingsView(), ...(calendarLink === null && { problems: { calendarIcsUrl: "That isn't a calendar link, so the previous one was kept. The rest is saved." } }) };
 }
+ipcMain.on("settings:previewQuota", event => {
+  if (event.sender !== settingsWin?.webContents) return;
+  send("codexAlert", { preview:true, kind:"warning", key:config.codexWindows === "session" ? "session" : "week",
+    pct:config.codexWarning || config.codexCritical || 80, resetsAt:Date.now() + 2 * 3600000 });
+});
 ipcMain.handle("settings:save", (_, v) => saveSettings(v));
 ipcMain.on("settings:saveSync", (e, v) => { try { saveSettings(v); e.returnValue = { ok: true }; } catch (err) { e.returnValue = { ok: false, error: err.message }; } });
 
@@ -1204,7 +1212,7 @@ function startGithubServices() {
 }
 let applied = null;
 function applyServices() {
-  const now = { ics: config.calendarIcsUrl, wx: [config.weatherCity, config.weatherUnit].join("|"), dl: config.downloadsFolder, shots: config.screenshotShelf, agents: config.agentUpdates, claude:config.claudeEnabled, hooks:config.agentHooks, githubNotify: config.githubNotify, githubLive: config.githubLive, focusDnd: config.focusDnd };
+  const now = { quota:JSON.stringify(quota.preferences(config)), ics: config.calendarIcsUrl, wx: [config.weatherCity, config.weatherUnit].join("|"), dl: config.downloadsFolder, shots: config.screenshotShelf, agents: config.agentUpdates, claude:config.claudeEnabled, hooks:config.agentHooks, githubNotify: config.githubNotify, githubLive: config.githubLive, focusDnd: config.focusDnd };
   if (!applied) { applied = now; return; } // first run: started by did-finish-load / startDownloads()
   if (now.githubNotify !== applied.githubNotify || now.githubLive !== applied.githubLive) startGithubServices();
   if (now.ics !== applied.ics) calendar.poll(config.calendarIcsUrl, publishCalendar);
@@ -1219,7 +1227,8 @@ function applyServices() {
     if (!now.claude) bridge.releaseAgent("claude", id => send("permissionGone", id));
     readClaude({ force:true, full:true });
   }
-  if (now.claude !== applied.claude || now.hooks !== applied.hooks) send("aiChanged", now.claude);
+  if (now.quota !== applied.quota) quotaMonitor.start(config);
+  if (now.claude !== applied.claude || now.hooks !== applied.hooks || now.quota !== applied.quota) send("aiChanged", now.claude);
   // the Focus DND setting applies to the phase already running (#201); manual/scheduled DND is separate
   if (now.focusDnd !== applied.focusDnd) { focusDnd = pomodoro.wantsDnd(pomo, config.focusDnd && timerEnd > Date.now()); sendDnd(); }
   applied = now;
@@ -1450,12 +1459,13 @@ function startDesktopBar() {
   powerMonitor.on("lock-screen", () => { locked = true; applyBanners(); helpers.pause("locked"); });
   powerMonitor.on("unlock-screen", () => { locked = false; applyBanners(); helpers.resume("locked"); });
   powerMonitor.on("suspend", () => { helpers.pause("asleep"); devices.stop(); btConnect.stop(); });
-  powerMonitor.on("resume", () => { helpers.resume("asleep"); startDevices(); });
+  powerMonitor.on("resume", () => { helpers.resume("asleep"); startDevices(); quotaMonitor.tick(); });
   win.webContents.on("did-finish-load", () => {
     if (lastSystem) send("system", lastSystem);
     sendPower();
     iconFor = null; lastMediaLine = ""; send("aiChanged", config.claudeEnabled); readClaude({ force: true }); refreshSpotifyExtras(); send("timerLabel", timerLabel); send("timer", timerEnd); send("stopwatch", stopwatchStart); announceFinished(); sendDnd(true); send("shelf", shelf); sendTheme(); lyricsNow.resend();
     sendClips();
+    quotaMonitor.start(config);
     if (!welcomePending && config.searchShortcutVersion !== 1) { send("searchDone", "Search now uses Ctrl+Alt+Space; Alt+Space stays with Windows."); config.searchShortcutVersion = 1; saveConfig(); }
     send("devices", btDevices);
     send("notes", notesValue());
@@ -1513,6 +1523,7 @@ function startDesktopBar() {
 app.on("window-all-closed", e => e.preventDefault());
 app.on("before-quit", () => { app.isQuitting = true; });
 app.on("will-quit", () => {
+  quotaMonitor.stop();
   edge.stop();
   phoneDrop.stop();
   btConnect.stop();

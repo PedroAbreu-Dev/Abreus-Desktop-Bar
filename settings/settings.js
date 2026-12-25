@@ -100,6 +100,7 @@ function bridgeStatus(error) {
   el.hidden = !error;
 }
 window.settings.onBridgeStatus?.(bridgeStatus);
+document.getElementById("previewQuota")?.addEventListener("click", () => window.settings.previewQuota());
 const atStart = snapshot();
 window.settings.load().then(s => {
   calendarStatus(s.calendarState); bridgeStatus(s.bridgeError);

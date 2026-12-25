@@ -129,6 +129,8 @@ function nextToast() {
   $("tApp").textContent = t.app || "";
   $("tTitle").textContent = t.title || "";
   $("tBody").textContent = t.body || "";
+  notch.classList.toggle("quotaToast", !!t.quota);
+  $("tFill").style.backgroundColor = t.quota ? t.color : "";
   $("tBar").hidden = t.bar == null; // volume / brightness HUD level
   // Windows notifications get buttons (#225)
   $("tActs").hidden = !t.actions;
@@ -152,10 +154,17 @@ let current = null, toastTimer;
 function endToast() {
   clearTimeout(toastTimer);
   current = null;
-  notch.classList.remove("toast");
+  notch.classList.remove("toast","quotaToast");
   setTimeout(nextToast, 450);
 }
-$("notch").querySelector(".toastv").addEventListener("click", () => {
+$("notch").querySelector(".toastv").addEventListener("click", e => {
+  if (current?.quota) {
+    e.stopPropagation();
+    endToast();
+    agentsPanel.overview();
+    if (!$("barPopup").classList.contains("aiFly")) showPanel("aiPanel",false);
+    return;
+  }
   if (current?.update) window.bridge.installUpdate();
   else if (current?.link) window.bridge.joinMeeting(current.link);
   else if (current?.open) window.bridge.openLink(current.open);
@@ -1586,6 +1595,18 @@ window.bridge.onBtConnect(e => toast(e.type === "connected"
   ? { quiet: true, id: "bt-" + e.name, app: "Bluetooth", svg: btIcon(e.name), color: "#0a84ff", title: e.name, body: btBody(e.battery), ms: 4000 }
   : { quiet: true, id: "bt-" + e.name, app: "Bluetooth", svg: btIcon(e.name), color: "#636366", title: e.name, body: "Disconnected", ms: 3000 }));
 window.bridge.onBtBattery(d => toast({ quiet: true, id: "bt-" + d.name, app: "Bluetooth", svg: btIcon(d.name), color: "#0a84ff", title: d.name, body: btBody(d.battery), ms: 4000 }));
+window.bridge.onCodexAlert(a => {
+  const renew = a.kind === "renew", weekly = a.key === "week";
+  const color = renew ? "#249565" : a.kind === "critical" ? "#e45159" : "#e89b2d";
+  const icon = renew ? '<path d="M20 10a8 8 0 1 0-1 7m1-13v6h-6"/>' :
+    '<path d="M3 17a9 9 0 1 1 18 0M12 14l5-6"/><circle cx="12" cy="14" r="1.5"/>';
+  const title = renew ? (a.confirmed ? "Limite renovado" : "Período encerrado") :
+    a.pct >= 100 ? "Limite atingido" : a.pct + "% do limite usado";
+  const body = renew ? (a.confirmed ? (100-a.pct) + "% disponível no novo período." : "Aguardando o novo saldo do Codex.") :
+    (100-a.pct) + "% livre · Renova em " + aiRemaining(a.resetsAt-Date.now());
+  toast({ quota:true, quiet:!a.preview, app:(a.preview ? "Teste · " : "") + "Codex · " + (weekly ? "Semanal" : "5 horas"),
+    title, body, color, svg:hudSvg(icon), bar:renew ? undefined : a.pct/100, ms:6500 });
+});
 window.bridge.onAgentUpdate(u => toast({ quiet: true, app: u.name, svg: NOTE_ICONS.update, color: "#6b5bd6", title: `${u.name} ${u.version} is out`, body: `Update with: ${u.update}`, ms: 7000 }));
 const gb = n => `${(n / 1024 ** 3).toFixed(1)} GB`;
 async function drawSys() {

@@ -91,3 +91,10 @@ main.tabs > nav.jump a[aria-selected="true"] { background: #18181b; color: var(-
 main.tabs > section { grid-column: 2; grid-row: 1 / -1; margin: 0; padding: 22px 24px 28px; overflow-y: auto; min-height: 0; }
 main.tabs > section > h2 { font-size: 17px; margin: 0 0 14px 2px; gap: 10px; }
 main.tabs > section > h2 svg { width: 18px; height: 18px; }
+
+#agents .agentGroup { font-size:14px; margin:22px 0 9px 2px; }
+#agents .quotaHeader b { font-size:13px; font-weight:600; }
+#agents .quotaLevels { flex-wrap:wrap; gap:14px 24px; }
+#agents .quotaLevels label { display:flex; align-items:center; justify-content:space-between; flex:1; gap:8px; white-space:nowrap; }
+#agents .quotaLevels select { width:100px; }
+#agents select:focus-visible { outline:2px solid var(--ring); }

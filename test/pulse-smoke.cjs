@@ -23,6 +23,7 @@ ipcMain.handle("obsRec", () => null);
 let aiFixture = "active";
 ipcMain.handle("aiLimits", () => {
   const now = Date.now(), hour = 3600000;
+  const hr = n => n * hour;
   const provider = (agent, series) => {
     const days = series.map((tokens, i) => {
       const today = new Date(now);
@@ -36,7 +37,6 @@ ipcMain.handle("aiLimits", () => {
       plan: agent === "claude" ? { at:now, session:{ pct:38,resetsAt:now+hr(2.6) }, week:{ pct:58,resetsAt:now+hr(79) } }
         : { at:now - 26*60000, session:{ pct:21,resetsAt:now+hr(4.2) }, week:{ pct:4,resetsAt:now+hr(165) } },
     };
-    function hr(n) { return n * hour; }
   };
   const claude = provider("claude",[25200,44800,21100,58300,40900,24200,28100]);
   const codex = provider("codex",[17000,27100,27600,28700,32600,12600,35400]);
@@ -46,7 +46,13 @@ ipcMain.handle("aiLimits", () => {
     codex.plan.week.resetsAt = now - hour;
   }
   if (aiFixture === "empty") return { checked:now, connected:false, claude:{}, codex:{} };
-  if (aiFixture === "codex") return { claudeEnabled:false, codex, checked:now, connected:true };
+  if (aiFixture === "codex" || aiFixture === "noForecast") {
+    codex.plan.session = null;
+    codex.plan.week.pct = 62;
+    codex.forecast = { week:{ status:"before", at:now + hr(29), freshUntil:now+hr(8), change:19, span:hr(14.5), early:true } };
+    return { claudeEnabled:false, codex, checked:now, connected:true, quotaPrefs:{ codexForecast:aiFixture === "codex" } };
+  }
+  codex.forecast = { week:{ status:"after", at:now+hr(240), freshUntil:now+hr(8), change:2, span:hr(5), early:true } };
   return { claudeEnabled:true, claude, codex, checked:now, connected:true };
 });
 const changes = [], devCalls = [];
@@ -331,6 +337,14 @@ app.whenReady().then(async () => {
   aiFixture = "codex";
   send("aiChanged", false);
   await checkAi("ai-codex");
+  assert.match(await aiText(), /Previsão semanal/);
+  assert.match(await aiText(), /Estimativa inicial/);
+  assert.doesNotMatch(await aiText(), /Previsão de 5 horas/);
+  aiFixture = "noForecast";
+  await click("#aiRefresh");
+  await delay(120);
+  assert.doesNotMatch(await aiText(), /Previsão semanal/);
+  aiFixture = "codex";
   assert.ok(await visible("#aiSettings"));
   assert.doesNotMatch(await aiText(), /Claude|Histórico parcial/);
   assert.match(await aiText(), /35,4 mil tokens hoje/);
@@ -353,6 +367,26 @@ app.whenReady().then(async () => {
   assert.ok(!await visible("#barAi.aiWaiting"));
   send("desktop", pc);
   await delay(120);
+  send("codexAlert", { kind:"critical", key:"week", pct:95, resetsAt:Date.now()+7200000 });
+  await delay(330);
+  assert.ok(await visible(".toast .toastv"));
+  assert.ok(await visible("#tTitle") && await visible("#tApp") && await visible("#tBody"));
+  assert.ok(await run('document.getElementById("tBar").getBoundingClientRect().bottom <= document.getElementById("notch").getBoundingClientRect().bottom'));
+  assert.match(await run('document.getElementById("tTitle").innerText'), /95%/);
+  assert.equal(await run('document.getElementById("tFill").style.width'),"95%");
+  const toastShot = await capture({x:0,y:0,width:await run("innerWidth"),height:135});
+  fs.writeFileSync(path.join(out,"codex-alert.jpg"),toastShot.toJPEG(96));
+  await click(".toastv");
+  await delay(160);
+  assert.ok(await visible("#barPopup.aiFly #aiOverview"));
+  await click("#aiClose");
+  await delay(550);
+  send("codexAlert", { kind:"renew", key:"week", confirmed:false, pct:null });
+  await delay(270);
+  assert.match(await run('document.getElementById("tBody").innerText'),/Aguardando/);
+  await click(".toastv");
+  await click("#aiClose");
+  await delay(520);
   // Test all four tabs with synthetic data, without reading the system clipboard or opening a file dialog.
   const checkDev = async name => {
     await delay(140);

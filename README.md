@@ -29,6 +29,20 @@ O Codex é o agente padrão. Para usar também o Claude, clique nos seletores ao
 
 ![Painel com o Claude Code ativado e dados simulados](docs/ai-overview.jpg)
 
+### Previsão e avisos do Codex
+
+A **Visão geral** estima quando o Codex chegará a 100% se o ritmo observado continuar. A conta usa o aumento percentual registrado no mesmo período, incluindo o tempo entre as leituras. Se a renovação vier primeiro, o painel informa isso. A projeção é preliminar durante a primeira hora de observação do limite de cinco horas e durante o primeiro dia do semanal.
+
+Para estimar, a barra precisa de pelo menos três leituras e um aumento de dois pontos percentuais. O intervalo mínimo é de 15 minutos no limite de cinco horas e duas horas no semanal. Sem registro recente ou sem horário de renovação, o painel aguarda novos dados. Alguns planos só informam o limite semanal.
+
+Em **Ajustes → Agentes de IA**, você pode ocultar a previsão, escolher os períodos monitorados, ajustar ou desligar cada faixa e ativar o aviso de renovação. **Testar aviso** mostra um exemplo sem alterar o histórico.
+
+![Exemplo simulado de aviso crítico no notch](docs/codex-alert.jpg)
+
+Por padrão, o notch avisa em **80%**, **95%** e na **renovação**. Clique no aviso para abrir a visão geral. Se uma leitura passar pelas duas faixas de uma vez, aparece apenas o aviso mais alto. No horário de renovação, a barra distingue o fim do período da confirmação de um novo saldo. Os avisos respeitam o Foco e o Não Perturbe.
+
+Com a barra em execução, o monitor verifica os registros locais alterados a cada 30 segundos, mesmo com o painel fechado. As leituras dependem dos dados gravados pelo Codex neste computador. O arquivo local `codex-alerts.json` guarda percentuais, horários e marcas dos avisos para evitar repetições após reiniciar a barra.
+
 **Consumo** compara os sete dias do calendário local, incluindo hoje. Clique em um dia para ver os detalhes e em **Ver 7 dias** para voltar. O total soma entrada e saída, incluindo gravações de cache. As leituras de cache aparecem em uma coluna separada. O histórico reflete apenas os registros disponíveis neste computador e pode ser parcial. Ele não permite calcular o valor da fatura nem quantas mensagens ainda cabem no plano.
 
 A primeira leitura pode levar alguns segundos. A barra processa os arquivos em segundo plano e mantém os contadores em memória para as próximas consultas. Enquanto o painel estiver aberto, os dados locais são atualizados a cada minuto. Use o botão de atualizar para consultar novamente os limites disponíveis.
