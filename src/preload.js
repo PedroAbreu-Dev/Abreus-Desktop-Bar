@@ -30,7 +30,6 @@ contextBridge.exposeInMainWorld("bridge", {
   onTimerLabel: on("timerLabel"),
   onFocusEvent: on("focusEvent"),
   onTimerDone: on("timerDone"),
-  focusStats: () => ipcRenderer.invoke("focusStats"),
   onStopwatch: on("stopwatch"),
   onSpotifyIcon: on("spotifyIcon"),
   onSystem: on("system"),

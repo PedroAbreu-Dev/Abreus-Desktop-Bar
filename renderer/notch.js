@@ -19,7 +19,13 @@ let likedAt = 0, doneAt = 0, plugAt = 0, openedAt = 0, dndOn = false;
 function setOpen(o) {
   if (!o && searchOwnsFocus) { searchOwnsFocus = false; window.bridge.closeSearch?.(); }
   const was = notch.classList.contains("open");
-  if (!o) notch.classList.remove("details");
+  if (!o) {
+    notch.classList.remove("details");
+    if (notch.classList.contains("showCountdown")) {
+      notch.classList.remove("showCountdown");
+      render();
+    }
+  }
   if (o && !was) { openedAt = Date.now(); if (!isPulse()) prefetchQuick(); notch.classList.add("hopin"); setTimeout(() => notch.classList.remove("hopin"), 700); }
   if (!o && was) setTimeout(() => { if (pillClosed() && !notch.classList.contains("showtime")) petScene("jumpout"); }, 450); // once the pill has shrunk back
   notch.classList.toggle("open", o); notch.setAttribute("aria-expanded", o);
@@ -1145,7 +1151,7 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 const agentsPanel = createAgentsPanel(() => sessions, () => showPanel(null));
 const devPanel = createDevPanel(() => [shown(), ...sessions].find(s => s?.cwd)?.cwd, () => showPanel(null));
 const PANELS = [...document.querySelectorAll(".panel")].map(p => p.id);
-const OPENED = { dashPanel: () => { prefetchQuick(); drawHello(); closeMixer(); }, phonePanel: startPhone, linksPanel: loadLinks, clockPanel: drawClocks, timerPanel: () => { drawTimer(); drawFocusStats(); }, colorPanel: drawColors, sysPanel: drawSys, aiPanel: () => agentsPanel.open(), devPanel: () => devPanel.open() };
+const OPENED = { dashPanel: () => { prefetchQuick(); drawHello(); closeMixer(); }, phonePanel: startPhone, linksPanel: loadLinks, clockPanel: drawClocks, colorPanel: drawColors, sysPanel: drawSys, aiPanel: () => agentsPanel.open(), devPanel: () => devPanel.open() };
 let openPanel = null, openControls, openDev, openAi;
 // toggle: a second click on the button that opened it closes it (the dock only switches)
 function showPanel(id, toggle = true) {
@@ -1251,7 +1257,7 @@ $("qMixBtn").onclick = e => {
 setInterval(() => { if (openPanel === "dashPanel" && !$("qMixer").hidden && !document.hidden) mixerDo(); }, 4000);
 for (const b of document.querySelectorAll("[data-panel]")) b.onclick = () => showPanel(b.dataset.panel, !b.closest(".dock"));
 $("dockMore").onclick = () => window.bridge.openSettings();
-setInterval(() => { if (openPanel === "clockPanel") drawClocks(); else if (openPanel === "timerPanel") drawTimer(); else if (openPanel === "sysPanel") drawSys(); }, 1000);
+setInterval(() => { if (openPanel === "clockPanel") drawClocks(); else if (openPanel === "sysPanel") drawSys(); }, 1000);
 // panels close with the notch
 new MutationObserver(() => { if (!notch.classList.contains("open")) showPanel(null); })
   .observe(notch, { attributes: true, attributeFilter: ["class"] });
@@ -1512,32 +1518,7 @@ function drawClocks() {
 }
 $("clockAdd").onchange = e => { const c = e.target.value; if (c && !cities.includes(c)) { cities.push(c); saveCities(); } e.target.value = ""; drawClocks(); };
 
-// ---- timer and focus: the same timers as the tray, plus the stopwatch ----
-function drawTimer() {
-  const now = Date.now(), left = Math.max(0, (timerEnd - now) / 1000);
-  if (timerEnd > now) { $("timerBig").textContent = fmt(left); $("timerWhat").textContent = timerLabel; }
-  else if (stopwatchStart) { $("timerBig").textContent = fmt((now - stopwatchStart) / 1000); $("timerWhat").textContent = "Stopwatch"; }
-  else { $("timerBig").textContent = "0:00"; $("timerWhat").textContent = "No timer running"; }
-  $("timerSub").textContent = timerEnd > now ? "Running" : "Pick a length";
-  $("swBtn").textContent = stopwatchStart ? "Stop stopwatch" : "Stopwatch";
-}
-$("timerChips").onclick = e => {
-  const b = e.target.closest("button");
-  if (!b) return;
-  if (b.id === "swBtn") window.bridge.stopwatchToggle();
-  else window.bridge.timerStart(b.dataset.min === "pomodoro" ? "pomodoro" : Number(b.dataset.min));
-};
-$("timerCustom").onsubmit = e => {
-  e.preventDefault(); // the browser has checked 1 to 600
-  window.bridge.timerStart(Number($("timerMin").value), $("timerName").value);
-  e.target.reset();
-};
-
-// Focus Mode 2.0 (#226): break reminders, the session summary and today's focus time
-function drawFocusStats(line) {
-  if (line) $("focusStats").textContent = line;
-  else window.bridge.focusStats().then(l => { $("focusStats").textContent = l; });
-}
+// Notifications for timers started from the system tray.
 let lastPhaseDone = 0;
 window.bridge.onTimerDone(e => {
   if (!e || e.id === lastPhaseDone) return;
@@ -1547,7 +1528,6 @@ window.bridge.onTimerDone(e => {
 window.bridge.onFocusEvent(e => {
   if (e.id) { if (e.id === lastPhaseDone) return; lastPhaseDone = e.id; }
   if (e.plant) growPlant(e.id);
-  drawFocusStats(e.stats);
   const svg = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg>';
   if (e.kind === "summary") toast({ id: "focus", app: "Focus", svg, color: "#5e5ce6", title: "Focus session done", body: `${e.body} ${e.stats}.` });
   else toast({ id: "focus", app: "Focus", svg, color: e.kind === "break" ? "#30d158" : "#5e5ce6", title: e.title, body: e.body });

@@ -125,7 +125,7 @@ function bindDesktop() {
       cells.append(node("span", day, current ? "today" : ""));
     }
     popup.append(head, cells);
-    row(); row("Relógio mundial", "clockPanel"); row("Temporizador", "timerPanel");
+    row(); row("Relógio mundial", "clockPanel");
   }
   function drawAudio() {
     const text = node("div", "Lendo o volume…", "info"), slider = node("input");
@@ -152,14 +152,14 @@ function bindDesktop() {
       if (info.reserve && info.reservationFailed) popup.append(node("div", "Modo sobreposto", "info"));
       row(); row("Ajustes da barra…", "settings"); row("Central de Controle", "dashPanel");
       row("Informações do sistema", "sysPanel"); row();
-      row("Buscar…", "search"); row("Temporizador", "timerPanel");
+      row("Buscar…", "search");
       if (info.screens > 1) row("Próximo monitor", "screen", "Ctrl Alt M");
       row(); row("Ocultar barra", "hide", "Ctrl Alt N"); row("Encerrar", "quit");
     } else if (type === "files") {
       row("Buscar arquivos…", "search"); row("Bandeja de arquivos", "shelfPanel"); row("Links salvos", "linksPanel");
       row(); row("Notas rápidas", "notesPanel"); row("Área de transferência", "clipPanel");
     } else if (type === "tools") {
-      row("Temporizador", "timerPanel"); row("Relógio mundial", "clockPanel"); row("Seletor de cores", "colorPanel");
+      row("Relógio mundial", "clockPanel"); row("Seletor de cores", "colorPanel");
       row(); row("Sistema", "sysPanel"); row("Desenvolvimento", "devPanel"); row("Agentes de IA", "aiPanel");
     } else if (type === "view") {
       row("Expandir recorte", "home"); row("Ocultar barra", "hide", "Ctrl Alt N");

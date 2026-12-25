@@ -100,7 +100,6 @@ ipcMain.handle("quickSet", (_, kind, value) => {
 });
 ipcMain.on("toggleDnd", e => e.sender.send("dnd", true));
 ipcMain.on("desktopAction", (_, action) => commands.push(action));
-ipcMain.handle("focusStats", () => "");
 ipcMain.on("control", (_, v) => commands.push(v));
 ipcMain.on("timerStart", (_, v) => commands.push(v));
 ipcMain.on("seek", (_, v) => commands.push(v));
@@ -163,8 +162,11 @@ app.whenReady().then(async () => {
   send("timer", Date.now()+180000);
   await check("split", 211, 37);
   await run('document.getElementById("pulseOrbit").click()');
-  await check("tools", 640, 258);
-  await run('document.getElementById("pulseClosePanel").click()');
+  await check("tray-countdown", 316, 94);
+  assert.ok(await run('document.getElementById("pulseStop").getBoundingClientRect().width > 0'));
+  assert.equal(await run('document.querySelector("#timerBtn, #timerPanel, #pulseTimer, [data-panel=timerPanel]")'), null);
+  await run('document.getElementById("notch").dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}))');
+  await run('document.querySelector(".pill").click()');
   await check("player", 374, 165);
   // Keep a documentation shot of the live renderer with only synthetic metadata.
   await run(`document.body.style.background = "radial-gradient(ellipse at 10% 104%, #ffbe64, transparent 49%), radial-gradient(ellipse at 90% 0%, #f9cbe1, transparent 48%), linear-gradient(124deg, #f37552, #ab87c4 66%, #6384bd)"`);

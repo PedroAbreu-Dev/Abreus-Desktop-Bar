@@ -28,7 +28,8 @@ function renderPulse(now, { chip, building, recOn, agentNow }) {
     status: !!chip, pet: theme.pet === true,
   });
   notch.dataset.compact = state.compact;
-  notch.dataset.page = state.page;
+  if (!state.split) notch.classList.remove("showCountdown");
+  notch.dataset.page = notch.classList.contains("showCountdown") ? "clock" : state.page;
   notch.classList.toggle("split", state.split);
   notch.classList.toggle("timed", timer);
   notch.classList.toggle("has-cover", !!track?.art);
@@ -56,18 +57,23 @@ function bindPulse() {
     if (searchOwnsFocus) { window.bridge.closeSearch?.(); searchOwnsFocus = false; }
     showPanel(null); notch.classList.remove("details"); notch.focus({ preventScroll: true });
   };
-  $("pulseTimer").onclick = () => showPanel("timerPanel");
   $("pulseStop").onclick = () => timerEnd > Date.now() ? window.bridge.timerStart(0) : window.bridge.stopwatchToggle();
   const pill = notch.querySelector(".pill");
+  // A running tray timer can still be checked and stopped beside the player.
+  const openCountdown = () => {
+    notch.classList.add("showCountdown");
+    notch.dataset.page = "clock";
+    setOpen(true);
+  };
   pill.onclick = e => {
     if (!isPulse() || notch.classList.contains("open") || notch.classList.contains("toast")) return;
     clearTimeout(hoverTimer);
-    setOpen(true);
-    if (e.target.closest("#pulseOrbit")) showPanel("timerPanel", false);
+    if (e.target.closest("#pulseOrbit")) openCountdown();
+    else setOpen(true);
   };
   $("pulseOrbit").onmouseenter = () => {
     clearTimeout(hoverTimer);
-    hoverTimer = setTimeout(() => { setOpen(true); showPanel("timerPanel", false); }, 260);
+    hoverTimer = setTimeout(openCountdown, 260);
   };
   $("pulseOrbit").onmouseleave = () => {
     if (hovering && !notch.classList.contains("open")) {

@@ -141,7 +141,7 @@ const TOOLS = [
   ["dashPanel", "Home", ["dashboard", "quick settings"]], ["phonePanel", "Phone drop", ["send", "transfer", "qr"]],
   ["linksPanel", "Links", ["bookmarks", "sites"]], ["clockPanel", "World clock", ["time zone", "clock"]],
   ["clipPanel", "Clipboard", ["history", "copy"]], ["notesPanel", "Notes", ["note", "write"]],
-  ["timerPanel", "Timer and focus", ["pomodoro", "stopwatch", "focus"]], ["shelfPanel", "File shelf", ["files", "drop"]],
+  ["shelfPanel", "File shelf", ["files", "drop"]],
   ["colorPanel", "Colour picker", ["color", "hex", "eyedropper"]], ["sysPanel", "System", ["cpu", "memory", "ram", "disk"]],
   ["aiPanel", "AI coding", ["claude", "codex", "agent"]], ["devPanel", "Dev", ["git", "ports", "snippets", "jwt", "json", "decode"]],
 ].map(([panel, title, keywords]) => ({ id: "tool:" + panel, title, sub: "Abreus Desktop Bar", keywords, panel }));

@@ -55,7 +55,7 @@
     mask: radial-gradient(closest-side, transparent 79%, black 84%);
   }
   & #pulseOrbit svg { width: 16px; height: 16px; }
-  & :is(.pulseTimerIcon,#pulseTimer,#pulseOrbit) svg {
+  & :is(.pulseTimerIcon,#pulseOrbit) svg {
     stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; fill: none;
   }
   & .pulseTimerIcon svg { width: 20px; height: 20px; }
@@ -106,7 +106,6 @@
   & .pulseHome button { display: grid; width: 40px; height: 40px; background: #242426; }
   & .pulseHome button:hover { filter: brightness(1.28); }
   & .pulseHome button svg { width: 21px; height: 21px; }
-  & #pulseTimer { color: var(--amber); background: #35210a; }
   &.timed #pulsePrimary { color: var(--amber); }
   & #pulseStop { background: #391614; color: #ff554c; }
   & #pulseStop svg { width: 18px; height: 18px; }

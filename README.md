@@ -1,6 +1,6 @@
 # Abreus Desktop Bar
 
-Uma barra de menus para Windows com um recorte preto integrado ao topo da tela. No centro, o recorte se expande para mostrar o player, o relógio e os temporizadores. Os menus e os controles continuam acessíveis nas laterais.
+Uma barra de menus para Windows com um recorte preto integrado ao topo da tela. No centro, o recorte se expande para mostrar o player e o relógio. Se houver um temporizador ativo na bandeja do Windows, o recorte também exibe o tempo restante. Os menus e os controles continuam acessíveis nas laterais.
 
 ![Barra escura em um desktop com o player aberto](docs/desktop-bar.jpg)
 

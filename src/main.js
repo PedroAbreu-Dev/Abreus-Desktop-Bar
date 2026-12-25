@@ -1354,7 +1354,6 @@ ipcMain.on("timerStart", (_, min, label) => {
   if (!Number.isInteger(min) || min < 0 || min > 600) return;
   setTimer(min, (typeof label === "string" && label.replace(/\s+/g, " ").trim().slice(0, 24)) || "Timer");
 });
-ipcMain.handle("focusStats", focusStats);
 
 // ---- stopwatch ----
 let stopwatchStart = 0;
