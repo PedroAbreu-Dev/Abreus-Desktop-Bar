@@ -49,7 +49,26 @@ A primeira leitura pode levar alguns segundos. A barra processa os arquivos em s
 
 ![Histórico diário e detalhamento por agente com dados simulados](docs/ai-usage.jpg)
 
-**Sessões** mostra a atividade dos últimos 30 minutos quando a integração está ligada. As sessões que aguardam sua resposta aparecem primeiro. Clique no nome de um projeto para abrir a pasta, quando disponível.
+### Projetos e modelos do Codex
+
+Em **Projetos**, escolha **Hoje**, **7 dias** ou **30 dias** e alterne entre tokens e US$ para ordenar os projetos. Cada barra mostra a participação no total do período. Para investigar um pico, selecione o dia em **Consumo** e clique em **Ver por projeto**.
+
+A barra usa a pasta de trabalho registrada pelo Codex. Ela agrupa pastas diferentes quando os registros indicam o mesmo repositório Git e distingue pastas homônimas de projetos diferentes. Sem identificação, o uso aparece em **Sem projeto**. A análise é local e independe da integração de sessões.
+
+![Ranking por projeto com dados simulados](docs/ai-projects.jpg)
+
+Clique em um projeto para abrir **Modelos** com o filtro aplicado. O **×** ao lado do nome volta à comparação de todos os projetos.
+
+- **Custo por entrega** compara o custo médio, os tokens por pedido, o número de pedidos concluídos e o tempo mediano. Cada pedido principal concluído conta uma vez, na data de conclusão. O custo inclui os agentes auxiliares vinculados ao pedido. A complexidade dos pedidos varia e a conclusão registrada pelo Codex não garante a qualidade do resultado.
+- **Uso por modelo** atribui o consumo ao modelo que executou cada etapa, no dia da execução. Inclui revisões automáticas, pedidos em andamento e pedidos interrompidos. Por isso, os totais podem diferir dos custos de entregas concluídas.
+
+![Comparação entre modelos com dados simulados](docs/ai-models.jpg)
+
+Os valores em dólar estimam o equivalente em tokens pelos [preços Standard da API](https://developers.openai.com/api/docs/pricing/) consultados em 25/12/2026. Eles não representam a cobrança da assinatura nem a porcentagem dos limites do Codex. A estimativa considera entrada, saída, leitura de cache, gravações de 30 minutos quando identificadas e a tarifa de contexto longo acima de 272 mil tokens de entrada por chamada. A barra indica valores parciais com **\*** e usa **—** quando não há tarifa conhecida. Os tokens sem preço continuam no histórico.
+
+### Sessões
+
+**Sessões** mostra até cinco projetos com atividade nos últimos 30 minutos quando a integração está ligada. Pedidos de aprovação aparecem primeiro. Cada cartão mostra o estado do agente e até três ações recentes. Clique no nome de um projeto para abrir a pasta, quando disponível.
 
 ![Projetos e sessões simuladas com um pedido de atenção](docs/ai-sessions.jpg)
 

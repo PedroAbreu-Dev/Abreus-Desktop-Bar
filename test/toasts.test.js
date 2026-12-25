@@ -19,6 +19,10 @@ function setup() {
     notch: {
       classList: {
         contains: c => classes.has(c), add: c => classes.add(c), remove: c => classes.delete(c),
+        toggle(c, force = !classes.has(c)) {
+          if (force) classes.add(c); else classes.delete(c);
+          return force;
+        },
       },
       style: { setProperty() {} }, querySelector: () => el(),
     },
@@ -41,6 +45,16 @@ function setup() {
   return { setDnd: v => { context.dndOn = v; }, api: context.api, classes, toggle: () => toggle(), runTimers, runOne, drain, seen, timers };
 }
 const hide = s => { s.classes.add("hidden"); };
+
+test("the next notification clears the Codex quota style", () => {
+  const s = setup();
+  s.api.toast({ title:"Codex", quota:true, bar:.8 });
+  assert.ok(s.classes.has("quotaToast"));
+  s.api.toast({ title:"Timer" });
+  s.drain();
+  assert.deepStrictEqual(s.seen, ["Codex","Timer"]);
+  assert.ok(!s.classes.has("quotaToast"));
+});
 
 test("without hiding, pop-ups show one after another", () => {
   const s = setup();

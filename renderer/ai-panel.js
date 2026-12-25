@@ -42,6 +42,7 @@ function createAgentsPanel(getSessions, closeClassic) {
   const amount = n => el("span", { textContent:compact(n), title:number(n) + " tokens" });
   let report, selected = 0, day = null, open = false, host, timer, seq = 0, busy = false, error = false;
   const go = i => { selected = i; render(); body.scrollTop = 0; };
+  const insights = createCodexViews({ box, text, note, button, amount, compact, number, date, go, refresh:() => go(selected) });
   const settings = () => { $("aiClose").click(); bridge.openSettings("agents"); };
   const activeSessions = () => getSessions().filter(s => providers.includes(s.agent || "claude"));
   const agentNames = () => providers.map(key => names[key]).join(" e do ");
@@ -124,7 +125,7 @@ function createAgentsPanel(getSessions, closeClassic) {
     }
     const active = activeSessions().filter(s => s.status === "working").length;
     const waiting = activeSessions().filter(s => s.status === "waiting").length;
-    const pulse = button(waiting ? waiting + " aguardando você  ›" : active ? active + " em execução  ›" : "Ver sessões  ›", () => go(2));
+    const pulse = button(waiting ? waiting + " aguardando você  ›" : active ? active + " em execução  ›" : "Ver sessões  ›", () => go(4));
     const today = aiChart(providers.map(k => report?.[k]), Date.now()).at(-1);
     const label = today.sum ? compact(today.sum) + " tokens hoje" : "Consumo local";
     cards.push(box("aiFooter", button(label + "  ›", () => go(1)), pulse));
@@ -167,7 +168,7 @@ function createAgentsPanel(getSessions, closeClassic) {
     const models = stats.map((s,i) => s?.model ? names[providers[i]] + " · " + s.model : "").filter(Boolean);
     return [box("aiCard", title, bars), table,
       ...(!day && models.length ? [note((models.length === 1 ? "Último modelo registrado — " : "Últimos modelos registrados — ") + models.join("  /  "))] : []),
-      note("Total local de entrada e saída. Leituras de cache ficam à parte. Clique em um dia para ver os detalhes.")];
+      box("aiFooter",note("Entrada e saída sem leituras de cache."),button("Ver por projeto  ›",()=>insights.fromDay(day)))];
   }
   function empty(title, sub) {
     return box("aiEmpty", text(title, "aiTotal"), note(sub), button("Ajustes da barra…", settings));
@@ -176,8 +177,9 @@ function createAgentsPanel(getSessions, closeClassic) {
     const list = activeSessions().sort((a, b) => (b.status === "waiting") - (a.status === "waiting"));
     const link = report?.bridgeError ? "Verifique a conexão" : report?.connected ? "Integração ativa" : "Integração desativada";
     const header = box("aiHeading", note("Projetos recentes · 30 min"), button(link + "  ›", settings));
-    if (!list.length) return [header, empty("Nenhuma sessão recente", "Abra um projeto no " + providers.map(k => names[k]).join(" ou no ") + ". Para acompanhar o status em tempo real, confira a integração nos ajustes.")];
-    return [header, ...list.map(s => {
+    const hint = note("Até 5 projetos com atividade nos últimos 30 minutos. Os que precisam da sua aprovação aparecem primeiro. Clique no projeto para abrir a pasta.");
+    if (!list.length) return [header, hint, empty("Nenhuma sessão recente", "Abra um projeto no " + providers.map(k => names[k]).join(" ou no ") + ". Para acompanhar o status em tempo real, confira a integração nos ajustes.")];
+    return [header, hint, ...list.map(s => {
       const key = s.agent === "codex" ? "codex" : "claude";
       const state = text(statuses[s.status] || "Recente", "aiState");
       state.dataset.status = s.status;
@@ -210,10 +212,10 @@ function createAgentsPanel(getSessions, closeClassic) {
     const checked = report?.checked;
     $("aiChecked").textContent = error ? "Falha ao atualizar" : busy ? "Atualizando…" : checked ? "Consulta às " + clock(checked) : "";
     $("aiRefresh").disabled = busy;
-    const pages = [overview, history, sessionCards];
-    const children = !report && selected !== 2 ?
+    const pages = [overview, history, () => insights.projectView(report.codex?.projects), () => insights.modelView(report.codex?.projects), sessionCards];
+    const children = !report && selected !== 4 ?
       [error ? empty("Dados indisponíveis", "Tente atualizar o painel novamente.") : note("Lendo dados de uso…")] : pages[selected]();
-    if (report && selected !== 2 && providers.some(k => !report[k] || report[k].partial)) {
+    if (report && selected !== 4 && providers.some(k => !report[k] || report[k].partial)) {
       children.push(note("Histórico parcial. Alguns registros não puderam ser incluídos."));
     }
     body.replaceChildren(...children);
@@ -227,7 +229,7 @@ function createAgentsPanel(getSessions, closeClassic) {
     badge.classList.toggle("aiWaiting", waiting);
     badge.title = waiting ? "Agentes de IA · Aguardando você" : "Agentes de IA";
     badge.setAttribute("aria-label", badge.title);
-    if (redraw && selected !== 1) render();
+    if (redraw && (selected === 0 || selected === 4)) render();
   }
   async function refresh(localOnly) {
     if (busy || !open) return;
@@ -246,7 +248,7 @@ function createAgentsPanel(getSessions, closeClassic) {
     render();
   }
   function show(popup, dismiss) {
-    open = true; day = null;
+    open = true; day = null; insights.reset();
     if (popup) {
       host = popup;
       host.classList.add("aiFly");

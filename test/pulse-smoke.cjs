@@ -40,6 +40,20 @@ ipcMain.handle("aiLimits", () => {
   };
   const claude = provider("claude",[25200,44800,21100,58300,40900,24200,28100]);
   const codex = provider("codex",[17000,27100,27600,28700,32600,12600,35400]);
+  const models = ["gpt-6.3-astra","gpt-6.2-sol","gpt-6.2-astra","codex-auto-review"];
+  const mockProjects = ["Estúdio Android","Loja virtual","Desktop Bar","Painel de atendimento"];
+  codex.projects = { usage:[], completed:[] };
+  for (const [i,project] of mockProjects.entries()) {
+    for (const [j,model] of models.entries()) {
+      const n = [9,6,4,2][i], day = codex.days.at(i === 0 ? -1 : -i-1).start;
+      const tokens = n*[45100,23600,9300,4100][j], usd = n*[1.13,.17,.34,0][j];
+      const r = { project, day, model, tokens, usd, input:Math.round(tokens*.8), output:Math.round(tokens*.2),
+        cached:tokens*3, priced:j===3 ? 0 : n, unknown:j===3 ? tokens : 0 };
+      codex.projects.usage.push(r);
+      if (j<3) for (let k=0;k<n;k++) codex.projects.completed.push({ ...r, usd:usd/n, tokens:tokens/n,
+        unknown:j===0 ? 100 : 0, duration:[143,57,76][j]*1000 });
+    }
+  }
   if (aiFixture === "partial") {
     claude.plan = null;
     codex.plan.session = null;
@@ -291,14 +305,16 @@ app.whenReady().then(async () => {
     await delay(220);
     const { x, y, width, height } = lastBox.menu;
     log(name, x, y, width, height);
-    const shot = await capture({ x:0, y:0, width:await run("innerWidth"), height:Math.min(568, Math.ceil(y + height + 18)) });
+    const shot = await capture({ x:0, y:0, width:await run("innerWidth"), height:Math.min(await run("innerHeight"), Math.ceil(y + height + 18)) });
     fs.writeFileSync(path.join(out, name + ".jpg"), shot.toJPEG(96));
-    assert.ok(width === 448 && x >= 0 && x + width <= await run("innerWidth") && y + height <= 568);
+    assert.ok(width === 448 && x >= 0 && x + width <= await run("innerWidth") && y + height <= await run("innerHeight"));
     assert.ok(await run('document.getElementById("aiView").scrollWidth <= document.getElementById("aiView").clientWidth'));
   };
   const aiText = () => run('document.getElementById("aiBody").innerText');
   assert.ok(await visible("#barAi"));
   assert.equal(await run('getComputedStyle(document.getElementById("aiBtn")).display'), "none");
+  win.setContentSize(760,850);
+  await delay(150);
   await click("#barAi");
   await checkAi("ai-overview");
   assert.match(await aiText(), /96% livre/);
@@ -308,6 +324,20 @@ app.whenReady().then(async () => {
   assert.equal(await run('document.querySelectorAll(".aiDay").length'), 7);
   await click(".aiDay");
   assert.match(await aiText(), /Ver 7 dias/);
+  await click("#aiProjects");
+  await checkAi("ai-projects");
+  assert.equal(await run('document.querySelectorAll(".aiRank").length'),4);
+  assert.match(await aiText(),/Estúdio Android/);
+  await click(".aiRank");
+  await checkAi("ai-project-models");
+  assert.match(await aiText(), /Estúdio Android/);
+  assert.match(await aiText(), /Tempo mediano/);
+  await click(".aiFilter");
+  await click(".aiMode button:last-child");
+  await checkAi("ai-model-usage");
+  assert.match(await aiText(), /Revisão automática/);
+  await click(".aiMode button:first-child");
+  await checkAi("ai-models");
   await click("#aiSessions");
   assert.match(await aiText(), /Nenhuma sessão/);
   send("claude", [
@@ -354,6 +384,12 @@ app.whenReady().then(async () => {
   assert.doesNotMatch(await run('document.getElementById("aiBody").outerHTML'), /claude|NaN|Histórico parcial/i);
   await click(".aiDay");
   assert.match(await aiText(), /17 mil tokens/);
+  await click("#aiProjects");
+  await checkAi("ai-projects-light");
+  await click(".aiPicker button:first-child");
+  assert.equal(await run('document.querySelectorAll(".aiRank").length'),1);
+  await click(".aiPicker button:last-child");
+  assert.equal(await run('document.querySelectorAll(".aiRank").length'),4);
   await click("#aiSessions");
   assert.doesNotMatch(await aiText(), /Claude/);
   await click("#aiOverview");
@@ -365,6 +401,8 @@ app.whenReady().then(async () => {
   assert.ok(!await visible("#barPopup"));
   assert.ok(await run('!!document.querySelector("#aiPanel #aiView")'));
   assert.ok(!await visible("#barAi.aiWaiting"));
+  win.setContentSize(760,568);
+  await delay(150);
   send("desktop", pc);
   await delay(120);
   send("codexAlert", { kind:"critical", key:"week", pct:95, resetsAt:Date.now()+7200000 });
