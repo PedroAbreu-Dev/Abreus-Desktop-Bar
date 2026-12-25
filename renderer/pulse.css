@@ -1,0 +1,179 @@
+/* Islet Pulse. Keep all alternate shapes available through Theme Studio. */
+.pulseSurface, .pulseHome, .pulseNote, .pulseBars, .pulseTimerIcon, .pulseMore,
+#pulseBack, #pulseClosePanel, #pulseTime, #pulseOrbit { display: none; }
+#notch.charging::before, #notch.charging::after { content: none; animation: none; }
+
+#notch[data-shape="pulse"] {
+  --amber: #ff9f0a;
+  --meter: color-mix(in srgb, var(--accent), white 16%);
+  --enter: linear(0, .065 4%, .237 10%, .577 20%, .827 30%, .96 40%, 1.023 52%, 1.018 65%, .999 87%, 1);
+  --morph: .43s var(--enter);
+  top: 10px;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 19px;
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  transition: width var(--morph), height var(--morph), border-radius var(--morph);
+  &::before, &::after { content: none; }
+  & .pulseSurface {
+    display: block; position: absolute; inset: 0; z-index: -1;
+    background: var(--ink); border-radius: inherit; transition: right var(--morph);
+  }
+  &:focus-visible .pulseSurface { box-shadow: inset 0 0 0 1.5px #ffffff7a; }
+  & .pill { height: 37px; gap: 8px; padding: 0 11px; transition: opacity .1s, filter .1s; }
+  &:is(.open,.toast) .pill { filter: blur(4px); }
+  & .full, & .toastv { visibility: hidden; filter: blur(5px); transition: opacity .1s, filter .13s, visibility 0s .12s; }
+  &.open .full, &.toast:not(.open) .toastv {
+    visibility: visible; filter: none; transition: opacity .18s .085s, filter .2s .06s;
+  }
+  &.open:not(.dash) { width: 640px; height: 154px; border-radius: 32px; }
+  &.open.dash { border-radius: 34px; }
+  &.toast:not(.open) { border-radius: 27px; }
+  &.bh { border-radius: 34px; }
+  &.open[data-page="player"]:not(.dash,.has-perm,.details) {
+    width: 374px; height: 165px; border-radius: 39px;
+  }
+
+  /* The two surfaces share a frame, preserving a continuous hit target during the split. */
+  &:not(.open,.toast,.bh,.idle) {
+    width: 126px; height: 37px;
+    &[data-compact="media"] { width: 188px; }
+    &[data-compact="timer"] { width: 188px; }
+    &[data-compact="activity"] { width: max(126px, var(--pill-w, 150px)); }
+    &.split { width: 211px; }
+    &.split .pulseSurface { right: 44px; }
+  }
+  &.split .pill { padding-right: 55px; }
+  & #pulseOrbit {
+    position: absolute; right: 0; top: 0; width: 37px; height: 37px;
+    background: var(--ink); color: var(--amber);
+  }
+  &.split #pulseOrbit { display: grid; }
+  & #pulseOrbit::before {
+    content: ""; position: absolute; inset: 5px; border-radius: 50%;
+    background: conic-gradient(var(--amber) var(--orbit, 100%), #ff9f0a42 0);
+    mask: radial-gradient(closest-side, transparent 79%, black 84%);
+  }
+  & #pulseOrbit svg { width: 16px; height: 16px; }
+  & :is(.pulseTimerIcon,#pulseTimer,#pulseOrbit) svg {
+    stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; fill: none;
+  }
+  & .pulseTimerIcon svg { width: 20px; height: 20px; }
+  &[data-compact="timer"] :is(.pulseTimerIcon,#pulseTime) {
+    display: grid; color: var(--amber); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  & #pulseTime { order: 5; margin-left: auto; }
+  & .pill :is(.dot,#pillBatt,.ptime) { display: none; }
+  &:not([data-compact="activity"]) .pill :is(#pillChip,#pillAgent,#pillBuild) { display: none; }
+  & .pill .art { display: none; object-fit: cover; border-radius: 6px; width: 23px; height: 23px; }
+  &[data-compact="media"] .pill .art[src] { display: block; }
+  & .pulseNote { flex: none; padding: 4px; border-radius: 6px; width: 23px; height: 23px; background: #222226; color: var(--meter); fill: currentColor; }
+  &[data-compact="media"]:not(.has-cover) .pill .pulseNote { display: block; }
+  & .pill #mini { display: none; width: 26px; height: 18px; margin-left: auto; }
+  &[data-compact="media"].eq .pill #mini { display: block; }
+  & .pill #pillPriv:not(:empty) { display: inline-flex; }
+  & .pill #pillPriv i { box-shadow: none; }
+  & .pill #pillMoon:not([hidden]) { display: block; }
+  & .pill #pillMoon { width: 13px; height: 13px; }
+  & .pill #pillPet:not([hidden]) { margin-right: 0; }
+  &.focusing .pill::after { display: none; }
+  &.idle:not(.open,.toast,.bh) { border-radius: 8px; }
+
+  /* Keep the native level meter when the player supplies bands. Other sources
+     use a playback indicator, not a simulated audio measurement. */
+  & .pulseBars { width: 25px; height: 20px; align-items: center; justify-content: space-between; flex: none; color: var(--meter); }
+  & .pulseBars i { width: 2.25px; height: 3px; border-radius: 2px; background: currentColor; }
+  & .pill .pulseBars { margin-left: auto; }
+  &[data-compact="media"]:not(.eq) .pill .pulseBars { display: flex; }
+  &.playing .pulseBars i { height: 11px; }
+  &.playing .pulseBars i:nth-child(3n) { height: 18px; --beat-offset: -.31s; }
+  &.playing .pulseBars i:nth-child(2n) { height: 14px; --beat-offset: -.5s; }
+  &.playing .pulseBars i:nth-child(5) { --beat-offset: -.19s; }
+  &.playing .pulseBars i:is(:first-child,:last-child) { height: 6px; }
+  &.playing:not(.open,.toast,.hidden) .pill .pulseBars i,
+  &.playing.open .row .pulseBars i { animation: pulseBeat .67s ease-in-out var(--beat-offset, 0s) infinite alternate; }
+
+  /* Expanded clock or countdown. */
+  &.open[data-page="clock"]:not(.has-perm,.dash,.details) { width: 316px; height: 94px; border-radius: 40px; }
+  &[data-page="clock"]:not(.has-perm,.dash,.details) .full {
+    display: block; padding: 0;
+    & > :not(.pulseHome) { display: none; }
+    & .pulseHome { display: flex; align-items: center; gap: 10px; height: 94px; padding: 0 22px 0 27px; }
+  }
+  & .pulseClock { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 2px; }
+  & #pulsePrimary { font-size: 29px; font-weight: 600; letter-spacing: -.035em; font-variant-numeric: tabular-nums; line-height: 1.12; }
+  & #pulseCaption { font-size: 13px; color: #aaaab0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  & .pulseHome button { display: grid; width: 40px; height: 40px; background: #242426; }
+  & .pulseHome button:hover { filter: brightness(1.28); }
+  & .pulseHome button svg { width: 21px; height: 21px; }
+  & #pulseTimer { color: var(--amber); background: #35210a; }
+  &.timed #pulsePrimary { color: var(--amber); }
+  & #pulseStop { background: #391614; color: #ff554c; }
+  & #pulseStop svg { width: 18px; height: 18px; }
+
+  /* Reuse real controls instead of keeping two copies of the player in sync. */
+  &[data-page="player"]:not(.has-perm,.dash,.details) .full {
+    display: block; padding: 0;
+    & > :not(.music) { display: none; }
+    & .music { height: 165px; padding: 19px 23px 13px; }
+    & .row { height: 50px; gap: 12px; }
+    & .row .art, & .pulseNote { width: 50px; height: 50px; border-radius: 11px; }
+    & .pulseNote { padding: 10px; }
+    & .row .art[src] { cursor: zoom-in; }
+    & .row .art:not([src]) { display: none; }
+    & .row:not(:has(.art[src])) .pulseNote { display: block; }
+    & .meta { display: grid; gap: 2px; }
+    & .title { font-size: 16px; font-weight: 600; letter-spacing: -.025em; }
+    & .artist { font-size: 14px; color: #a6a6ac; letter-spacing: -.01em; }
+    & :is(#spIcon,.rowtime,.upnext,.side,.left) { display: none; }
+    & #wave { width: 32px; height: 22px; }
+    & .bar { gap: 9px; margin-top: 10px; min-height: 22px; font-size: 12px; font-weight: 500; color: #aaaab0; }
+    & .bar span { width: auto; }
+    & .seek { padding: 8px 0; touch-action: none; }
+    & .track { height: 5px; background: #39393c; border-radius: 10px; }
+    & .track i { border-radius: inherit; background: #e9e9eb; }
+    & .seek:is(:hover,:focus-visible,:active) .track { height: 8px; }
+    & .seek:active .track i { transition: none; }
+    & .ctl { display: flex; justify-content: center; }
+    & .buttons { gap: 18px; }
+    & .buttons button { width: 46px; height: 44px; }
+    & .buttons button svg { width: 31px; height: 31px; }
+    & .buttons .play svg { width: 41px; height: 41px; }
+    & #next path, & #prev path { d: path("M2 6.5Q2 4.5 3.8 5.6L11.7 10.7V6.5Q11.7 4.5 13.5 5.6L22 11Q23.5 12 22 13L13.5 18.4Q11.7 19.5 11.7 17.5V13.3L3.8 18.4Q2 19.5 2 17.5Z"); }
+    & #prev svg { transform: scaleX(-1); }
+    & #playIcon[data-state="pause"] path { d: path("M6.1 6Q6.1 4.9 7.2 4.9H9.2Q10.3 4.9 10.3 6V18Q10.3 19.1 9.2 19.1H7.2Q6.1 19.1 6.1 18ZM13.7 6Q13.7 4.9 14.8 4.9H16.8Q17.9 4.9 17.9 6V18Q17.9 19.1 16.8 19.1H14.8Q13.7 19.1 13.7 18Z"); }
+    & #playIcon[data-state="play"] path { d: path("M6.7 6.4Q6.7 4.1 8.8 5.3L19.3 11Q21 12 19.3 13L8.8 18.7Q6.7 19.9 6.7 17.6Z"); }
+    & .buttons button:active { transform: scale(.82); }
+    & .pulseMore, & .like { display: grid; position: absolute; width: 34px; height: 34px; color: #d5d5d9; bottom: 18px; }
+    & .pulseMore { right: 20px; }
+    & .pulseMore svg { width: 22px; height: 22px; }
+    & .like { left: 20px; }
+    & .like svg { width: 19px; height: 19px; }
+    & .like[aria-pressed=true] { color: var(--meter); }
+    & .albumv { inset: 0; }
+  }
+  &[data-page="player"]:not(.details,.eq) .row #wave { display: none; }
+  &[data-page="player"]:not(.details,.eq,.dash,.has-perm) .row .pulseBars { display: flex; }
+  &.details:not(.has-perm) #pulseBack, &.dash #pulseClosePanel { display: grid; }
+  & .dock button { width: 34px; }
+  & .tools { justify-content: center; }
+  & .dock { background: #18181a; box-shadow: none; border-radius: 23px; }
+  & .dock button { border-radius: 17px; }
+  &.toast:not(.open):has(#tBar:not([hidden])) {
+    width: 240px; height: 45px;
+    & .toastv { align-items: center; padding: 0 18px; }
+    & .tmeta { width: auto; flex: 1; }
+    & :is(#tTitle,#tApp,#tBody) { display: none; }
+    & .badge { background: transparent !important; width: 23px; }
+    & #tBar { height: 6px; margin: 0; border-radius: 6px; background: #38383a; }
+    & #tFill { border-radius: inherit; }
+  }
+}
+@keyframes pulseBeat { from { transform: scaleY(.32); } to { transform: scaleY(1); } }
+:root[data-motion="smooth"] #notch[data-shape="pulse"] { --morph: .37s cubic-bezier(.2,.75,.22,1); }
+:root[data-motion="snappy"] #notch[data-shape="pulse"] { --morph: .22s var(--enter); }
+:root[data-motion="off"] #notch[data-shape="pulse"] *,
+:root[data-motion="off"] #notch[data-shape="pulse"] { transition: none; animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  #notch[data-shape="pulse"], #notch[data-shape="pulse"] * { transition: none !important; animation: none !important; }
+}

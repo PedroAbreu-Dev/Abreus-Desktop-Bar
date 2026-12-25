@@ -1,7 +1,7 @@
 {
   "name": "islet",
   "version": "2.6.20",
-  "description": "Islet: a Dynamic-Island style notch for Windows: Spotify now playing + latest Claude Code activity",
+  "description": "Islet Pulse — ilha interativa para Windows",
   "main": "src/main.js",
   "license": "MIT",
   "engines": {
@@ -10,11 +10,12 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test test/*.test.js",
-    "dist": "electron-builder --win nsis"
+    "dist": "electron-builder --win nsis --publish never",
+    "test:pulse": "electron test/pulse-smoke.cjs"
   },
   "build": {
-    "appId": "com.gopin.islet",
-    "productName": "Islet",
+    "appId": "dev.pedroabreu.isletpulse",
+    "productName": "Islet Pulse",
     "asar": false,
     "electronLanguages": [
       "en-US"
@@ -28,43 +29,18 @@
       "assets/logo-apple/icon.ico",
       "LICENSE"
     ],
-    "extraResources": [
-      {
-        "from": "Islet-Guide.pdf",
-        "to": "Islet-Guide.pdf"
-      }
-    ],
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "goprocker",
-        "repo": "Islet"
-      }
-    ],
+    "publish": null,
     "win": {
       "target": "nsis",
-      "artifactName": "Islet-Setup-${version}.${ext}",
+      "artifactName": "Islet-Pulse-Setup-${version}.${ext}",
       "icon": "assets/logo-apple/icon.ico",
       "signAndEditExecutable": true
     },
     "nsis": {
       "oneClick": false,
-      "perMachine": true,
-      "include": "build/installer.nsh",
+      "perMachine": false,
+      "allowElevation": false,
       "runAfterFinish": true
-    },
-    "appx": {
-      "applicationId": "Islet",
-      "displayName": "Islet",
-      "publisherDisplayName": "Gopin",
-      "identityName": "Gopin.Islet",
-      "publisher": "CN=Gopin",
-      "artifactName": "Islet-${version}.${ext}",
-      "backgroundColor": "transparent",
-      "languages": [
-        "en-US"
-      ],
-      "showNameOnTiles": false
     }
   },
   "devDependencies": {
@@ -90,5 +66,6 @@
     "@opentelemetry/sdk-logs": "^3.1.2",
     "electron-updater": "^6.8.11",
     "qrcode": "^1.5.4"
-  }
+  },
+  "productName": "Islet Pulse"
 }

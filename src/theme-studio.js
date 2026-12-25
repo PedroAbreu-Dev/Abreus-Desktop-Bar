@@ -8,7 +8,7 @@ const THEMES = {
   mocha: { name: "Mocha", ink: "#16100d", card: "#241b16", secondary: "#33271f", border: "#3d2f26", faint: "#3d2f26" },
   plum: { name: "Plum", ink: "#120b18", card: "#1f1428", secondary: "#2d1e3a", border: "#382548", faint: "#382548" },
 };
-const SHAPES = { notch: "Notch", island: "Island", square: "Square" };
+const SHAPES = { pulse: "Pulse", notch: "Notch", island: "Island", square: "Square" };
 const MOTIONS = { bouncy: "Bouncy", smooth: "Smooth", snappy: "Snappy", off: "Off" };
 const DEFAULT = { themeBase: "midnight", pillShape: "notch", motion: "bouncy" };
 

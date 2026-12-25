@@ -3,15 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
-<title>Islet</title>
+<title>Islet Pulse</title>
 <link rel="stylesheet" href="notch.css">
+<link rel="stylesheet" href="pulse.css">
 </head>
 <body>
-<div class="notch" id="notch" tabindex="0" role="button" aria-expanded="false" aria-label="Now playing. Hover to expand">
+<div class="notch" id="notch" data-shape="pulse" tabindex="0" role="button" aria-expanded="false" aria-label="Now playing. Hover to expand">
   <span class="stageshadow" id="stageShadow" aria-hidden="true"></span>
   <span class="pet stage" id="stagePet" aria-hidden="true"></span>
   <div class="stagefx" id="stageFx" aria-hidden="true"></div>
+  <div class="pulseSurface" aria-hidden="true"></div>
   <div class="pill">
+    <svg class="pulseNote" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16V5l11-2v11M9 9l11-2" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><ellipse cx="6.2" cy="17.2" rx="3.9" ry="3.2"/><ellipse cx="17.2" cy="15.2" rx="3.9" ry="3.2"/></svg>
+    <span class="pulseTimerIcon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="8.5"/><path d="M10 2h4m-2 0v3m7 2 1.5-1.5M12 8v5.5l3 1.5"/></svg></span>
+    <span id="pulseTime"></span>
+    <button id="pulseOrbit" aria-label="Abrir temporizador"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="8.5"/><path d="M10 2h4m-2 0v3m7 2 1.5-1.5M12 8v5.5l3 1.5"/></svg></button>
     <span class="pet" id="pillPet" hidden></span>
     <span class="petsay" id="pillSay" aria-live="polite"></span>
     <img class="art" alt="">
@@ -23,11 +29,13 @@
     <span class="chip" id="pillChip"></span>
     <i class="dot" aria-hidden="true"></i>
     <canvas id="mini" width="40" height="14"></canvas>
+    <span class="pulseBars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
     <span class="ptime" id="pillTime"></span>
     <span class="batt" id="pillBatt" hidden></span>
   </div>
 
   <nav class="dock" id="dock" aria-label="Tools">
+    <button id="pulseClosePanel" title="Voltar à ilha" aria-label="Voltar à ilha"><svg class="i" viewBox="0 0 24 24"><path d="m17 15-5-5-5 5"/></svg></button>
     <button id="dockHome" data-panel="dashPanel" aria-pressed="false" title="Home"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Home</span></button>
     <button id="phoneBtn" data-panel="phonePanel" aria-pressed="false" title="Phone drop"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg><span>Phone drop</span></button>
     <button id="linksBtn" data-panel="linksPanel" aria-pressed="false" title="Links"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>Links</span></button>
@@ -71,6 +79,12 @@
   </div>
 
   <div class="full">
+    <div class="pulseHome">
+      <div class="pulseClock"><strong id="pulsePrimary"></strong><span id="pulseCaption"></span></div>
+      <button id="pulseTimer" title="Temporizador e cronômetro" aria-label="Temporizador e cronômetro"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="8.5"/><path d="M10 2h4m-2 0v3m7 2 1.5-1.5M12 8v5.5l3 1.5"/></svg></button>
+      <button id="pulseStop" title="Parar" aria-label="Parar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3"/></svg></button>
+      <button class="pulseMore" title="Mais controles e ferramentas" aria-label="Mais controles e ferramentas"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></button>
+    </div>
     <div class="claude" aria-live="polite">
       <div class="who">
         <i class="dot" aria-hidden="true"></i>
@@ -193,6 +207,7 @@
         <div class="ainfo"><b id="aTitle"></b><span id="aArtist"></span><em id="aLyric"></em><ol class="aqueue" id="aQueue" hidden></ol></div>
       </div>
       <div class="row">
+        <svg class="pulseNote" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16V5l11-2v11M9 9l11-2" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><ellipse cx="6.2" cy="17.2" rx="3.9" ry="3.2"/><ellipse cx="17.2" cy="15.2" rx="3.9" ry="3.2"/></svg>
         <img class="art" id="artBtn" alt="Album art. Click to enlarge" title="Click to enlarge">
         <div class="meta">
           <div class="title" id="title">Nothing playing</div>
@@ -200,6 +215,7 @@
         </div>
         <button id="like" class="like" aria-label="Save to Liked Songs" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></button>
         <canvas id="wave" width="44" height="18"></canvas>
+        <span class="pulseBars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
         <time class="rowtime" id="rowTime"></time>
       </div>
       <div class="bar"><span id="pos">0:00</span><div class="seek" id="seekArea" title="Click to jump" role="slider" tabindex="-1" aria-label="Song position" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-disabled="true"><div class="track"><i id="prog"></i></div></div><span id="dur">0:00</span></div>
@@ -211,6 +227,7 @@
           <button id="play" class="play" aria-label="Play"><svg viewBox="0 0 24 24" id="playIcon"><path d="M8 5v14l11-7z"/></svg></button>
           <button id="next" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M16 5h3v14h-3zM5 5v14l9.5-7z"/></svg></button>
         </div>
+        <button class="pulseMore" title="Mais controles e ferramentas" aria-label="Mais controles e ferramentas"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></button>
         <span class="side" id="side"></span>
       </div>
     </div>
@@ -230,6 +247,7 @@
       <span class="priv" id="priv"></span>
     </section>
     <nav class="tools" aria-label="Islet tools">
+      <button id="pulseBack" title="Voltar à ilha" aria-label="Voltar à ilha"><svg class="i" viewBox="0 0 24 24"><path d="m17 15-5-5-5 5"/></svg></button>
       <button id="dndBtn" aria-pressed="false" title="Do Not Disturb: pause notification pop-ups"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
       <button id="dashBtn" data-panel="dashPanel" aria-pressed="false" title="Dashboard"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg></button>
     </nav>
@@ -241,6 +259,7 @@
 <script src="battery.js"></script>
 <script src="rec.js"></script>
 <script src="colors.js"></script>
+<script src="pulse.js"></script>
 <script src="notch.js"></script>
 </body>
 </html>

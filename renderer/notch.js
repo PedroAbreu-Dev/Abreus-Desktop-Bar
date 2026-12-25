@@ -9,7 +9,7 @@ let sessions = [], pinned = null;       // Claude projects; pinned = project the
 let timerEnd = 0, timerLabel = "Timer", stopwatchStart = 0, event = null, volShownUntil = 0, volume = null;
 let wx = null, dls = [];             // weather, downloads in progress
 let searchOwnsFocus = false;
-let theme = { accent: "album", idleHide: false };
+let theme = { accent: "album", idleHide: false, pet: false };
 // set from the system line further down, read by the first render() while the page loads
 let fgApp = "", privUse = [];
 // when things happened that the pet reacts to for a moment
@@ -19,7 +19,8 @@ let likedAt = 0, doneAt = 0, plugAt = 0, openedAt = 0, dndOn = false;
 function setOpen(o) {
   if (!o && searchOwnsFocus) { searchOwnsFocus = false; window.bridge.closeSearch?.(); }
   const was = notch.classList.contains("open");
-  if (o && !was) { openedAt = Date.now(); prefetchQuick(); notch.classList.add("hopin"); setTimeout(() => notch.classList.remove("hopin"), 700); }
+  if (!o) notch.classList.remove("details");
+  if (o && !was) { openedAt = Date.now(); if (!isPulse()) prefetchQuick(); notch.classList.add("hopin"); setTimeout(() => notch.classList.remove("hopin"), 700); }
   if (!o && was) setTimeout(() => { if (pillClosed() && !notch.classList.contains("showtime")) petScene("jumpout"); }, 450); // once the pill has shrunk back
   notch.classList.toggle("open", o); notch.setAttribute("aria-expanded", o);
 }
@@ -59,7 +60,7 @@ notch.addEventListener("mouseenter", () => {
   clearTimeout(hoverTimer);
   // over a pop-up: keep it readable and clickable instead of expanding
   if (notch.classList.contains("toast")) return;
-  hoverTimer = setTimeout(() => setOpen(true), 120);
+  hoverTimer = setTimeout(() => setOpen(true), isPulse() ? 210 : 120);
 });
 notch.addEventListener("mouseleave", () => {
   hovering = false;
@@ -310,13 +311,35 @@ window.bridge.onCalendar(ev => { event = ev?.error ? null : ev; $("side").title 
 let eventPeeked = null;
 
 // ---- music ----
-$("seekArea").onclick = e => {
-  if (!track?.duration) return;
-  const r = $("seekArea").getBoundingClientRect();
-  const sec = (e.clientX - r.left) / r.width * track.duration;
+// Preview locally while dragging. Start only one system seek on release.
+const seekArea = $("seekArea");
+let scrub = null;
+function scrubPosition(e) {
+  const r = seekArea.getBoundingClientRect();
+  return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * track.duration;
+}
+seekArea.onpointerdown = e => {
+  if (e.button !== 0 || !e.isPrimary || !track?.duration) return;
+  clearTimeout(seekSend);
+  seekArea.setPointerCapture(e.pointerId);
+  scrub = { id: e.pointerId, position: scrubPosition(e) };
+  render();
+};
+seekArea.onpointermove = e => {
+  if (scrub?.id !== e.pointerId) return;
+  scrub.position = scrubPosition(e);
+  render();
+};
+seekArea.onpointerup = e => {
+  if (scrub?.id !== e.pointerId) return;
+  scrub = null;
+  const sec = scrubPosition(e);
   window.bridge.seek(sec);
   Object.assign(track, { position: sec, updated: Date.now() });
   render();
+};
+seekArea.onlostpointercapture = e => {
+  if (scrub?.id === e.pointerId) { scrub = null; render(); }
 };
 // ---- keyboard sliders: same bridge calls as the mouse ----
 const shownPos = (now = Date.now()) => {
@@ -370,8 +393,12 @@ window.bridge.onSpotifyReconnect(msg => toast({ app: "Spotify", title: msg }));
 
 window.bridge.onMedia(d => {
   const before = track ? `${track.title}|${track.artist}` : null;
+  if (!d.active || !d.duration || d.title !== track?.title || d.artist !== track?.artist || d.source !== track?.source) {
+    scrub = null;
+    clearTimeout(seekSend);
+  }
   track = d.active ? { ...d, at: Date.now() } : null;
-  if (track && before && before !== `${track.title}|${track.artist}`) peek(2500);
+  if (!isPulse() && track && before && before !== `${track.title}|${track.artist}`) peek(2500);
   const art = track?.art || null;
   if (art !== lastArt) {
     // a song or player without a cover, or nothing playing: don't keep the last cover
@@ -542,6 +569,7 @@ function showPerm() {
   notch.classList.toggle("has-perm", !!p);
   $("perm").hidden = !p;
   if (!p) { if (!hovering) setOpen(false); return; }
+  if (isPulse() && openPanel) showPanel(null);
   pinned = null;
   const agent = p.agent === "codex" ? "Codex" : "Claude";
   $("permTool").textContent = `Allow ${agent} ${p.tool}${p.project ? ` in ${p.project}` : ""}?`;
@@ -600,6 +628,9 @@ window.bridge.onLyrics(l => { lyricLines = l; lyricNow = ""; render(); });
 
 // sets text only when it differs, so a twice-a-second refresh doesn't relayout an idle notch
 const setText = (el, v) => { if (el.textContent !== v) el.textContent = v; };
+function motionDisabled() {
+  return document.documentElement.dataset.motion === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
 function render() {
   const now = Date.now();
   // time column: clock, and under it the date, or the volume right after a scroll
@@ -614,8 +645,10 @@ function render() {
   if (track) {
     setText($("title"), track.title || "Unknown");
     setText($("artist"), track.artist || "");
-    const pos = shownPos(now);
-    setText($("pos"), fmt(pos)); setText($("dur"), fmt(track.duration || 0));
+    const pos = scrub?.position ?? shownPos(now);
+    const pulse = isPulse() && !notch.classList.contains("details");
+    setText($("pos"), pulse ? pulseDuration(pos) : fmt(pos));
+    setText($("dur"), pulse && track.duration ? "−" + pulseDuration(Math.ceil(track.duration - pos)) : fmt(track.duration || 0));
     $("prog").style.width = (track.duration ? pos / track.duration * 100 : 0) + "%";
     // current lyric line (slightly early so it lands with the singing)
     if (lyricLines) {
@@ -629,10 +662,14 @@ function render() {
     setText($("pos"), "0:00"); setText($("dur"), "0:00");
     $("prog").style.width = "0";
   }
-  window.Sliders.syncSeek($("seekArea"), track ? shownPos(now) : 0, track?.duration || 0);
+  window.Sliders.syncSeek($("seekArea"), track ? scrub?.position ?? shownPos(now) : 0, track?.duration || 0);
   window.Sliders.syncVolume($("volArea"), volume, canChangeVolume());
   const playing = !!track?.playing;
-  $("playIcon").innerHTML = playing ? PAUSE : PLAY;
+  const icon = playing ? "pause" : "play";
+  if ($("playIcon").dataset.state !== icon) {
+    $("playIcon").dataset.state = icon;
+    $("playIcon").innerHTML = playing ? PAUSE : PLAY;
+  }
   $("play").setAttribute("aria-label", playing ? "Pause" : "Play");
 
   // like only works for Spotify (its shortcut or Web API)
@@ -702,12 +739,14 @@ function render() {
   // idle: nothing playing, Claude quiet, nothing to show -> a thin line (if enabled)
   const busy = track?.playing || chip || (s && (now - s.time < 60000 || s.status === "waiting"))
     || notch.classList.contains("talking") || notch.classList.contains("charging") || notch.classList.contains("bh") || $("pillPriv").childElementCount || !$("pillMoon").hasAttribute("hidden");
-  notch.classList.toggle("quiet", !busy); // plain black pill, just the dot
+  const occupied = isPulse() && (track || recOn || agentNow || building);
+  notch.classList.toggle("quiet", !busy && !occupied); // plain black pill, just the dot
   notch.classList.toggle("playing", !!track?.playing);
-  notch.classList.toggle("eq", !!track?.playing && now - loudAt < 3000); // the little equalizer shows only while sound comes out
-  notch.classList.toggle("idle", theme.idleHide && !busy);
+  notch.classList.toggle("eq", !!track?.playing && now - loudAt < 3000 && !motionDisabled()); // the little equalizer shows only while sound comes out
+  notch.classList.toggle("idle", !!theme.idleHide && !busy && !occupied);
   updatePet(now, busy);
-  fitPill();
+  if (isPulse()) renderPulse(now, { chip, building, recOn, agentNow });
+  if (!isPulse() || notch.dataset.compact === "activity") fitPill();
 }
 // the pet: its mood follows music, the focus timer, pop-ups, a low battery, and how long nothing has happened
 function updatePet(now, busy) {
@@ -1000,7 +1039,8 @@ function wakeWave() {
   if (!waveRunning) { waveRunning = true; requestAnimationFrame(frame); }
 }
 function frame() {
-  const live = !!track?.playing && !!levels;
+  const live = !!track?.playing && !!levels && Date.now() - loudAt < 3000;
+  if (motionDisabled()) { waveRunning = false; return; }
   let moved = false;
   for (let k = 0; k < bars.length; k++) {
     const target = live ? Math.pow(levels[k] / 255, 1.4) : 0;
@@ -1016,7 +1056,7 @@ function frame() {
       cv.drawn = waveVersion; cv.accent = accent;
     }
   }
-  if (moved || live) requestAnimationFrame(frame);
+  if (moved) requestAnimationFrame(frame);
   else waveRunning = false;
 }
 wakeWave();
@@ -1363,6 +1403,7 @@ window.bridge.onScreenshot(d => toast({ quiet: true, id: d.id, app: "Screenshot"
 // ---- look ----
 window.bridge.onTheme(t => {
   theme = t;
+  notch.classList.remove("details");
   // Theme Studio (#222): colour tokens, shape and motion
   if (t.studio) {
     const root = document.documentElement;
@@ -1370,10 +1411,15 @@ window.bridge.onTheme(t => {
     notch.dataset.shape = t.studio.pillShape;
     root.dataset.motion = t.studio.motion;
   }
+  if (!isPulse()) {
+    notch.classList.remove("split", "timed", "has-cover");
+    notch.setAttribute("aria-label", "Now playing. Hover to expand");
+  }
   if (t.accent !== "album") document.documentElement.style.setProperty("--accent", t.accent);
   else if (track?.art) accentFrom(track.art);
   else noArtAccent();
   render();
+  sendBox();
 });
 
 // ---- phone drop ----
@@ -1717,9 +1763,11 @@ setInterval(() => {
 let boxSent = "";
 function sendBox() {
   const r = notch.getBoundingClientRect();
-  const box = { x: Math.max(0, Math.round(r.left)), width: Math.round(r.width), height: Math.round(r.bottom) };
-  const key = `${box.x},${box.width},${box.height}`;
+  const box = { x: Math.max(0, Math.floor(r.left)), y: Math.max(0, Math.floor(r.top)),
+    width: r.width ? Math.ceil(r.right) - Math.floor(r.left) : 0, height: Math.ceil(r.bottom) - Math.floor(r.top) };
+  const key = `${box.x},${box.y},${box.width},${box.height}`;
   if (key !== boxSent) { boxSent = key; window.bridge.notchBox(box); }
 }
+bindPulse();
 new ResizeObserver(sendBox).observe(notch);
 sendBox();

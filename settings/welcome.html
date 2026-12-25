@@ -1,12 +1,22 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
-<title>Welcome to Islet</title>
+<title>Islet Pulse</title>
 <link rel="stylesheet" href="settings.css">
 <style>
-  .intro { color: var(--muted); margin-bottom: 18px; }
+  main { padding: 20px 24px; }
+  h1 { font-size: 23px; gap: 12px; }
+  .symbol { display: flex; gap: 3px; align-items: center; justify-content: center; height: 31px; width: 62px; border-radius: 20px; background: #000; border: 1px solid #39393c; }
+  .symbol i { width: 3px; height: 6px; background: #ffab5d; border-radius: 3px; }
+  .symbol i:nth-child(even) { height: 12px; }
+  .symbol i:nth-child(3) { height: 18px; }
+  .intro { color: #bdbdc4; margin: 10px 0 18px; }
+  section { margin-bottom: 16px; }
+  .row { padding: 10px 13px; }
+  .row > span + span { color: #bdbdc4; }
+  .row kbd { font: 500 12px "Segoe UI", sans-serif; background: #27272a; padding: 3px 7px; border-radius: 6px; }
   .row small { display: block; color: var(--muted); font-size: 11.5px; }
   button { width: 100%; padding: 10px; border: 0; border-radius: 9px; background: var(--accent); color: #0b0b0c; font: inherit; font-weight: 600; cursor: pointer; }
   button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
@@ -16,25 +26,23 @@
 </head>
 <body>
 <main>
-  <h1><img src="logo.png" alt="" width="32" height="32">Welcome to Islet</h1>
-  <p class="intro">Islet is the black pill at the top centre of your screen.</p>
-
+  <h1><span class="symbol" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Islet Pulse</h1>
+  <p class="intro">A ilha vai aparecer no topo da tela. Se o Islet original estiver aberto, selecione <strong>Quit</strong> no ícone da bandeja antes de começar.</p>
   <section>
-    <h2>How it works</h2>
-    <div class="row"><span>Open and close</span><span>Hover over the pill, then move away</span></div>
-    <div class="row"><span>Pill, open, hidden</span><span>Ctrl+Alt+N</span></div>
-    <div class="row"><span>Settings and Quit</span><span>Right-click the tray icon</span></div>
+    <h2>Como usar</h2>
+    <div class="row"><span>Expandir a ilha</span><span>Passe o mouse ou clique</span></div>
+    <div class="row"><span>Abrir o painel completo</span><span>Clique nos três pontos</span></div>
+    <div class="row"><span>Expandir, ocultar e mostrar</span><kbd>Ctrl + Alt + N</kbd></div>
+    <div class="row"><span>Trocar de monitor</span><kbd>Ctrl + Alt + M</kbd></div>
   </section>
-
   <section>
-    <h2>Your choices</h2>
-    <label class="row"><span>Start with Windows</span><input type="checkbox" id="login"></label>
-    <label class="row"><span>Show notifications in the notch<small>Also turns off Windows' own banners while Islet runs. They come back when you quit.</small></span><input type="checkbox" id="notifications"></label>
-    <label class="row"><span>Connect to Claude Code and Codex<small id="hooksNote">Adds Islet's hooks to their settings files and saves a backup of each.</small></span><input type="checkbox" id="hooks"></label>
-    <p class="hint">You can change all of these later in Settings.</p>
+    <h2>Integrações opcionais</h2>
+    <label class="row"><span>Iniciar com o Windows</span><input type="checkbox" id="login"></label>
+    <label class="row"><span>Exibir notificações na ilha<small>Os avisos do Windows continuam ativos.</small></span><input type="checkbox" id="notifications"></label>
+    <label class="row"><span>Conectar ao Claude Code e ao Codex<small>Instala os hooks e salva uma cópia das configurações anteriores. Requer Node.js.</small></span><input type="checkbox" id="hooks"></label>
+    <p class="hint">Você pode mudar essas opções nos ajustes do Pulse.</p>
   </section>
-
-  <button id="continue" type="button">Continue</button>
+  <button id="continue" type="button">Iniciar o Pulse</button>
   <p class="status" id="status" role="status"></p>
 </main>
 <script src="welcome-page.js"></script>

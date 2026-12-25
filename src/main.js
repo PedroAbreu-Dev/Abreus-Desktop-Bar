@@ -1,9 +1,17 @@
 const { app, BrowserWindow, globalShortcut, ipcMain, screen, Tray, Menu, nativeImage, shell, clipboard, dialog, powerMonitor, powerSaveBlocker } = require("electron");
-const { spawn, spawnSync, execFile } = require("child_process");
+const { spawn, execFile } = require("child_process");
 const { StringDecoder } = require("string_decoder");
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
+
+// Keep the portable build and npm start on one profile, independent of Islet.
+app.setName("Islet Pulse");
+if (process.platform === "win32") app.setAppUserModelId("dev.pedroabreu.isletpulse");
+const pulseProfile = path.join(app.getPath("appData"), app.getName());
+fs.mkdirSync(pulseProfile, { recursive: true });
+app.setPath("userData", pulseProfile);
+app.setPath("sessionData", pulseProfile);
 const spotify = require("./spotify-web");
 const { knownFolderPath } = require("./known-folders");
 const notifications = require("./notifications");
@@ -47,7 +55,7 @@ const petsDir = () => path.join(app.getPath("userData"), "pets");
 const BUILTIN_PETS = path.join(__dirname, "..", "builtin-pets");
 const loadPet = id => id ? petPack.loadPack(fs.existsSync(path.join(petsDir(), petPack.safeId(id))) ? petsDir() : BUILTIN_PETS, id) : null;
 
-const BASE_W = 672, BASE_H = 270;
+const BASE_W = 688, BASE_H = 284;
 const SCALES = { compact: 0.85, normal: 1, large: 1.2 };
 const scale = () => SCALES[config.size] || 1;
 const PS = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"];
@@ -67,9 +75,8 @@ const ghActivity = require("./gh-activity");
 const mixer = require("./mixer");
 const recording = require("./recording");
 const studio = require("./theme-studio");
-const phLogs = require("./posthog-logs");
 const configPath = () => path.join(app.getPath("userData"), "config.json");
-const DEFAULTS = { spotifyClientId: "", calendarIcsUrl: "", displayId: null, notifications: true, githubNotify: true, githubLive: true, hideInFullscreen: true, lyrics: true, permissionWaitSeconds: 8, dnd: false, dndFrom: "", dndTo: "", dndSkipUntil: 0, clipboardHistory: true, volumeHud: true, focusDnd: true, universalSearch: true, weatherCity: "", weatherUnit: "C", downloadsFolder: "", size: "normal", accent: "album", idleHide: false, hideWindowsBanners: true, powerAnim: true, powerAnimStyle: "cinematic", themeBase: "midnight", pillShape: "notch", motion: "bouncy", pet: true, userName: "", customPet: "", screenshotShelf: true, agentUpdates: true };
+const DEFAULTS = { spotifyClientId: "", calendarIcsUrl: "", displayId: null, notifications: false, githubNotify: false, githubLive: false, hideInFullscreen: true, lyrics: true, permissionWaitSeconds: 8, dnd: false, dndFrom: "", dndTo: "", dndSkipUntil: 0, clipboardHistory: false, volumeHud: true, focusDnd: true, universalSearch: true, weatherCity: "", weatherUnit: "C", downloadsFolder: "", size: "normal", accent: "album", idleHide: false, hideWindowsBanners: false, powerAnim: true, powerAnimStyle: "subtle", themeBase: "midnight", pillShape: "pulse", motion: "bouncy", pet: false, userName: "", customPet: "", screenshotShelf: false, agentUpdates: false, agentHooks: false, searchShortcutVersion: 1 };
 let config = { ...DEFAULTS };
 // only a missing file is created; one that can't be read or parsed (a hand edit in
 // progress, a half-written save) is left alone and the current settings stay in use.
@@ -457,6 +464,7 @@ let lastClaude = "", knownCwds = new Set();
 // one refresh at a time: calls during a run (hook bursts, the 2 s poll) fold into a single rerun
 let claudeRun = null, claudeAgain = null;
 function readClaude({ force = false, full = false } = {}) {
+  if (!config.agentHooks) return;
   if (claudeRun) {
     claudeAgain = { force: force || !!claudeAgain?.force, full: full || !!claudeAgain?.full };
     return claudeRun;
@@ -484,7 +492,19 @@ function setBridgeError(msg) {
   if (tray) buildMenu();
   if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send("bridgeStatus", bridgeError);
 }
+let bridgeStarted = false;
+// Existing developer hooks are shared. Their opt-in is local to Pulse.
+const hooksOn = () => config.agentHooks === true && bridge.installed();
+function setHooks(enabled) {
+  if (enabled) bridge.install();
+  else if (config.agentHooks) bridge.uninstall();
+  config.agentHooks = enabled;
+  saveConfig();
+  if (enabled) startBridge();
+  else { lastClaude = ""; knownCwds.clear(); send("claude", []); }
+}
 function startBridge() {
+  if (bridgeStarted) return;
   const started = bridge.start({
     onState: setBridgeError,
     // a session we don't know yet (new or resumed transcript) needs a full walk to be found
@@ -494,27 +514,8 @@ function startBridge() {
     onBuild: b => send("build", b),
     permissionWait: () => Number(config.permissionWaitSeconds ?? 8) * 1000,
   });
+  bridgeStarted = !!started;
   if (!started) { console.warn("hook bridge disabled: couldn't secure its authentication token"); setBridgeError("couldn't secure its authentication token"); return; }
-  if (welcomePending) return; // the welcome window asks first
-  // hooks are installed once automatically; the tray item can remove them
-  const flag = path.join(app.getPath("userData"), "hooks-set");
-  if (!fs.existsSync(flag)) {
-    // the flag is only set once it worked, so a broken settings file is retried next start
-    try { bridge.install(); fs.writeFileSync(flag, "1"); } catch (e) { console.warn("hook install", e.message); }
-  }
-  // Codex support came later: add its hooks once for people who already had Claude's
-  const codexFlag = path.join(app.getPath("userData"), "codex-hooks-set");
-  if (!fs.existsSync(codexFlag) && bridge.installed()) {
-    try { bridge.install(); fs.writeFileSync(codexFlag, "1"); } catch (e) { console.warn("codex hook install", e.message); }
-  }
-  // hooks from before 2.3.2 gave permission requests only 5 s; raise Islet's own to 30 s
-  bridge.fixPermissionTimeouts();
-  bridge.fixShellMatchers();
-  // test/build status came later still: add the PreToolUse hook for people who kept the others
-  const buildFlag = path.join(app.getPath("userData"), "build-hooks-set");
-  if (!fs.existsSync(buildFlag) && bridge.installedBefore()) {
-    try { bridge.install(); fs.writeFileSync(buildFlag, "1"); } catch (e) { console.warn("build hook install", e.message); }
-  }
 }
 // clicked notification: open its link, or bring up the app that sent it
 const notifTargets = new Map();
@@ -707,7 +708,6 @@ const lidHold = on => {
   if (on && lidBlock === null) lidBlock = powerSaveBlocker.start("prevent-app-suspension");
   if (!on && lidBlock !== null) { powerSaveBlocker.stop(lidBlock); lidBlock = null; }
 };
-app.whenReady().then(() => lidCtl().turnOff()); // a crash or power loss may have left it on: start with it off
 app.on("will-quit", () => { lidHold(false); lid?.turnOffSync(); });
 const quickState = async () => quickSettings.state(...await Promise.all([runScript("radios.ps1", ["get"]), runScript("quickset.ps1", ["get"]), lidCtl().isOn()]));
 ipcMain.handle("quickGet", quickState);
@@ -967,7 +967,7 @@ const APP_ICON = path.join(__dirname, "..", "assets", "logo-apple", "icon.ico");
 function openSettings() {
   if (settingsWin && !settingsWin.isDestroyed()) return settingsWin.focus();
   settingsWin = new BrowserWindow({
-    width: 780, height: 620, title: "Islet settings", icon: APP_ICON, backgroundColor: "#0b0b0c", autoHideMenuBar: true,
+    width: 780, height: 620, title: "Islet Pulse · Ajustes", icon: APP_ICON, backgroundColor: "#0b0b0c", autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, "..", "settings", "preload.js") },
   });
   const settingsPage = path.join(__dirname, "..", "settings", "settings.html");
@@ -976,7 +976,7 @@ function openSettings() {
 }
 let calendarState = null;
 function publishCalendar(ev) { calendarState = ev; send("calendar", ev); if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send("calendarStatus", ev); }
-const settingsView = () => ({ ...config, calendarState, hooks: bridge.installed(), bridgeError, login: login(), petName: loadPet(config.customPet)?.name || "" });
+const settingsView = () => ({ ...config, calendarState, hooks: hooksOn(), bridgeError, login: login(), petName: loadPet(config.customPet)?.name || "" });
 // custom pet: pick a Codex Pets pack (.zip or pet.json) the user downloaded; it is checked and copied into userData/pets
 ipcMain.handle("settings:pickPet", async () => {
   const r = await dialog.showOpenDialog(settingsWin, { title: "Choose a pet", properties: ["openFile"], filters: [{ name: "Pet (zip or pet.json)", extensions: ["zip", "json"] }] });
@@ -1030,7 +1030,7 @@ function saveSettings(v) {
   applyServices();
   if (!!v.login !== login()) setLogin(!!v.login);
   // a hooks file Islet can't read is reported in the settings window ("Couldn't save: …")
-  if (!!v.hooks !== bridge.installed()) { try { v.hooks ? bridge.install() : bridge.uninstall(); } finally { buildMenu(); } }
+  if (!!v.hooks !== hooksOn()) { try { setHooks(!!v.hooks); } finally { buildMenu(); } }
   buildMenu();
   return { ...settingsView(), ...(calendarLink === null && { problems: { calendarIcsUrl: "That isn't a calendar link, so the previous one was kept. The rest is saved." } }) };
 }
@@ -1042,28 +1042,25 @@ let welcomePending = false, welcomeWin = null;
 function openWelcome() {
   if (welcomeWin && !welcomeWin.isDestroyed()) return welcomeWin.focus();
   welcomeWin = new BrowserWindow({
-    width: 560, height: 660, title: "Welcome to Islet", icon: APP_ICON, backgroundColor: "#0b0b0c", autoHideMenuBar: true,
+    width: 550, height: 640, useContentSize: true, title: "Islet Pulse", icon: APP_ICON, backgroundColor: "#0b0b0c", autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, "..", "settings", "welcome-preload.js") },
   });
   const welcomePage = path.join(__dirname, "..", "settings", "welcome.html");
   windowGuard.guard(welcomeWin, welcomePage);
+  welcomeWin.once("closed", () => { if (welcomePending) app.quit(); });
   welcomeWin.loadFile(welcomePage);
 }
-ipcMain.handle("welcome:load", () => ({
-  agents: [".claude", ".codex"].some(d => fs.existsSync(path.join(os.homedir(), d))),
-  node: spawnSync("where.exe", ["node"], { windowsHide: true }).status === 0,
-}));
 ipcMain.handle("welcome:finish", (_, v) => {
   if (!welcomePending) return;
-  if (v.hooks) bridge.install(); // first: if it throws, nothing else has changed and the window says so
-  setLogin(!!v.login);
+  if (v.hooks) bridge.install();
+  config.agentHooks = !!v.hooks;
+  if (v.login) setLogin(true);
   config.notifications = !!v.notifications;
-  config.hideWindowsBanners = !!v.notifications;
+  config.hideWindowsBanners = false;
   saveConfig();
   finishWelcome(app.getPath("userData"));
   welcomePending = false;
-  applyBanners();
-  buildMenu();
+  startPulse();
   welcomeWin?.close();
 });
 
@@ -1292,44 +1289,17 @@ function toggleStopwatch() {
 
 // ---- login item ----
 // unpackaged, electron.exe needs the app folder as an argument or it opens its default app
-const loginOpts = { path: process.execPath, args: app.isPackaged ? [] : [path.resolve(__dirname, "..")] };
+const loginOpts = { name: "Islet Pulse", path: process.execPath, args: app.isPackaged ? [] : [path.resolve(__dirname, "..")] };
 const login = () => app.getLoginItemSettings(loginOpts).openAtLogin;
 const setLogin = on => app.setLoginItemSettings({ ...loginOpts, openAtLogin: on });
-function enableLoginOnFirstRun() {
-  const flag = path.join(app.getPath("userData"), app.isPackaged ? "login-set-installed" : "login-set");
-  if (fs.existsSync(flag)) return;
-  setLogin(true);
-  fs.writeFileSync(flag, "1");
-}
-
-// ---- updates: downloaded in the background from GitHub Releases, installed on quit or from the tray ----
-const UPDATE_EVERY = 6 * 60 * 60 * 1000;
-let updater = null, updateReady = "";
-function startUpdates() {
-  if (!app.isPackaged) return; // a source copy updates with git
-  updater = require("electron-updater").autoUpdater;
-  updater.logger = console;
-  updater.on("update-downloaded", info => { updateReady = info.version; phLogs.log("info", "update_downloaded", { update_version: String(info.version) }); buildMenu(); send("updateReady", info.version); });
-  updater.on("error", e => console.warn("update", e.message));
-  const check = () => updater.checkForUpdates().catch(e => console.warn("update", e.message));
-  check();
-  setInterval(check, UPDATE_EVERY);
-}
-function installUpdate() {
-  if (!updateReady) return;
-  app.isQuitting = true;
-  updater.quitAndInstall(true, true);
-}
-ipcMain.on("installUpdate", installUpdate);
-
+// Updates are manual. Never install a release from the upstream feed.
 // ---- tray ----
 function buildMenu() {
   const displays = screen.getAllDisplays();
   const current = targetDisplay().id;
   tray.setContextMenu(Menu.buildFromTemplate([
-    ...(updateReady ? [{ label: `Restart to update to ${updateReady}`, click: installUpdate }, { type: "separator" }] : []),
     ...(failedHotkeys.size ? [{ label: `Taken by another app: ${[...failedHotkeys].join(", ")}`, enabled: false }, { type: "separator" }] : []),
-    { label: "Show / hide Islet  (Ctrl+Alt+N)", click: () => send("toggle") },
+    { label: "Show / hide Islet Pulse  (Ctrl+Alt+N)", click: () => send("toggle") },
     {
       label: timerEnd ? "Timer (running)" : "Timer", submenu: [
         ...[5, 15, 25, 50].map(m => ({ label: `${m} minutes`, click: () => setTimer(m) })),
@@ -1357,17 +1327,16 @@ function buildMenu() {
         },
       },
     {
-      label: "Connect to Claude Code and Codex", type: "checkbox", checked: bridge.installed(),
-      click: () => { try { bridge.installed() ? bridge.uninstall() : bridge.install(); } catch (e) { dialog.showErrorBox("Islet couldn't change the hooks", e.message); } buildMenu(); },
+      label: "Connect to Claude Code and Codex", type: "checkbox", checked: hooksOn(),
+      click: () => { try { setHooks(!hooksOn()); } catch (e) { dialog.showErrorBox("Islet couldn't change the hooks", e.message); } buildMenu(); },
     },
-    ...(bridgeError && bridge.installed() ? [{ label: `No agent status: ${bridgeError}`, enabled: false }] : []),
+    ...(bridgeError && hooksOn() ? [{ label: `No agent status: ${bridgeError}`, enabled: false }] : []),
     { label: "Do Not Disturb", type: "checkbox", checked: dndActive(), click: toggleDnd },
     { label: "Show notifications", type: "checkbox", checked: config.notifications, click: () => { config.notifications = !config.notifications; saveConfig(); applyBanners(); } },
     ...(bannersMissed ? [{ label: `Windows banners still on for ${bannersMissed} apps (registry write blocked)`, enabled: false }] : []),
     { label: "Settings…", click: openSettings },
     { label: "Open settings file", click: () => shell.openPath(configPath()) },
     // the guide ships beside app.asar (extraResources); from source it is at the repo root
-    { label: "User guide (PDF)", click: () => shell.openPath(app.isPackaged ? path.join(process.resourcesPath, "Islet-Guide.pdf") : path.resolve(__dirname, "..", "Islet-Guide.pdf")) },
     // play one of the custom pet's stage scenes now (notch.js SCENES), to see it without waiting for its trigger
     { label: "Play pet animation", submenu: [["Run across", "run"], ["Peek-a-boo", "peek"], ["Agent finished", "victory"], ["Agent needs you", "wave"],
       ["Music dance", "dance"], ["Sleepy", "sleep"], ["Low battery", "tired"], ["Charging zoom", "zoom"], ["Focus plant", "carry"], ["Jump out", "jumpout"],
@@ -1382,24 +1351,27 @@ function buildMenu() {
 }
 function makeTray() {
   tray = new Tray(APP_ICON);
-  tray.setToolTip("Islet");
+  tray.setToolTip("Islet Pulse");
   buildMenu();
 }
 
 app.whenReady().then(() => {
-  phLogs.start({ version: app.getVersion(), packaged: app.isPackaged });
-  phLogs.log("info", "islet_started", { app_version: app.getVersion(), platform: process.platform, electron_version: process.versions.electron });
   loadConfig();
+  welcomePending = needsWelcome(app.getPath("userData"));
+  if (welcomePending) openWelcome();
+  else startPulse();
+});
+
+// Defer global shortcuts, background helpers and the always-on-top window
+// until the user can quit any other copy of Islet and choose integrations.
+function startPulse() {
+  lidCtl().turnOff();
   spotify.init(app.getPath("userData"), () => { refreshSpotifyExtras(); buildMenu(); send("spotifyReconnect", "Spotify needs reconnecting. Choose Connect Spotify account from the tray."); });
   ipcMain.on("hover", (_, over) => { if (!shaped) win.setIgnoreMouseEvents(!over, { forward: true }); });
-  welcomePending = needsWelcome(app.getPath("userData"));
-  if (!welcomePending) enableLoginOnFirstRun();
   createWindow();
-  startBridge();
+  if (hooksOn()) startBridge();
   makeTray();
   restoreTimers();
-  if (welcomePending) openWelcome();
-  startUpdates();
   helpers.start();
   // AC/DC: powerMonitor rides on WM_POWERBROADCAST, so no polling. The renderer dedupes and debounces;
   // resume re-sends in case the charger changed while asleep
@@ -1467,9 +1439,9 @@ app.whenReady().then(() => {
   refreshApps(); // ready before the first search
   refreshFiles().catch(e => console.warn("files", e.message));
   setInterval(() => refreshFiles().catch(e => console.warn("files", e.message)), 600000);
-});
+}
 app.on("window-all-closed", e => e.preventDefault());
-app.on("before-quit", () => { app.isQuitting = true; phLogs.log("info", "islet_quitting"); phLogs.flush(); });
+app.on("before-quit", () => { app.isQuitting = true; });
 app.on("will-quit", () => {
   phoneDrop.stop();
   btConnect.stop();
